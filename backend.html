@@ -10,18 +10,20 @@ textarea{min-height:220px;font-family:ui-monospace,monospace;font-size:13px}.car
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.tabs button{background:#262633}.tabs button.on{background:#e11d48}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}.small{font-size:13px;color:#aaa}.ok{color:#4ade80}.err{color:#f87171}
 img.thumb{width:110px;height:80px;object-fit:cover;border-radius:8px}.item{border-top:1px solid #262633;padding:10px 0}
-label{font-size:13px;color:#bbb}a{color:#fb7185}
+label{font-size:13px;color:#bbb}a{color:#fb7185}.field{margin:8px 0}.field textarea{min-height:70px;font-family:inherit}.itemcard{background:#101018;border:1px solid #262633;border-radius:10px;padding:12px;margin:10px 0}.steps{display:flex;gap:8px;flex-wrap:wrap}.step{flex:1;min-width:160px;background:#101018;border:1px solid #262633;border-radius:10px;padding:12px}.step b{color:#fb7185}details{margin:10px 0}summary{cursor:pointer;padding:8px 0;font-weight:600}
 </style></head><body>
 <header><h1>DAVINFAC — Backend</h1><span id="who" class="small"></span><span style="flex:1"></span>
 <a href="./">Ver site público</a><button id="logout" class="ghost" hidden>Sair</button></header>
 <main>
 <section id="auth" class="card">
-<h2>Entrar</h2>
+<h2>Entrar — sem Muse, só email e palavra-passe</h2>
+<div class="steps"><div class="step"><b>1.</b> Cria conta com o teu email</div><div class="step"><b>2.</b> Entra e pede acesso (Músico)</div><div class="step"><b>3.</b> O Daan aprova — agenda, tarefas e repertório abrem</div></div>
+<p class="small">Isto corre no site da banda + Supabase do Daan. Não precisas de conta Muse nem de PIN.</p>
 <label>Email</label><input id="email" type="email" autocomplete="email">
 <label>Palavra-passe</label><input id="password" type="password" autocomplete="current-password">
 <div class="row"><button id="login">Entrar</button><button id="signup" class="ghost">Criar conta</button></div>
-<p class="small">Músicos: cria conta com o teu email, entra e pede acesso. O Backend aprova e liga o teu perfil. Sem aprovação, não vês agenda/tarefas nem editas o site.</p>
-<p id="authmsg"></p>
+<p class="small"><a href="#" id="reset">Esqueci a palavra-passe</a> · Sem aprovação, não vês agenda/tarefas nem editas o site.</p>
+<div id="newpw" hidden><h3>Definir nova palavra-passe</h3><label>Nova palavra-passe</label><input id="password2" type="password" autocomplete="new-password"><button id="setpw">Guardar palavra-passe</button></div><p id="authmsg"></p>
 </section>
 
 <section id="app" hidden>
@@ -54,8 +56,13 @@ $("login").onclick=async function(){try{var d=await api("/auth/v1/token?grant_ty
 $("signup").onclick=async function(){try{var d=await api("/auth/v1/signup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:$("email").value.trim(),password:$("password").value})});
  if(d.access_token){session=d;sessionStorage.setItem("sb-session-"+SB.schema,JSON.stringify(d));await boot()}
  else{$("authmsg").textContent="Conta criada. Confirma o email (se pedido) e entra.";$("authmsg").className="ok"}}catch(e){$("authmsg").textContent=e.message;$("authmsg").className="err"}};
+$("reset").onclick=async function(ev){ev.preventDefault();var em=$("email").value.trim();if(!em){$("authmsg").textContent="Escreve o email primeiro.";$("authmsg").className="err";return}
+ try{await api("/auth/v1/recover",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:em,redirect_to:location.origin+location.pathname})});
+ $("authmsg").textContent="Se a conta existir, chegou um email para repor a palavra-passe.";$("authmsg").className="ok"}catch(e){$("authmsg").textContent=e.message;$("authmsg").className="err"}};
 $("logout").onclick=function(){session=null;profile=null;sessionStorage.removeItem("sb-session-"+SB.schema);location.reload()};
 
+(function(){var h=new URLSearchParams(location.hash.slice(1));if(h.get("access_token")){session={access_token:h.get("access_token"),refresh_token:h.get("refresh_token")};sessionStorage.setItem("sb-session-"+SB.schema,JSON.stringify(session));history.replaceState(null,"",location.pathname);if(h.get("type")==="recovery"){$("newpw").hidden=false;$("authmsg").textContent="Link aceite. Define a tua palavra-passe abaixo.";$("authmsg").className="ok"}}})();
+$("setpw").onclick=async function(){try{await api("/auth/v1/user",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("password2").value})});$("authmsg").textContent="Palavra-passe guardada. A entrar...";$("authmsg").className="ok";await boot()}catch(e){$("authmsg").textContent=e.message;$("authmsg").className="err"}};
 async function boot(){
  if(!session)return;
  var user=await api("/auth/v1/user");
@@ -76,29 +83,77 @@ var TABS=[];
 function buildTabs(){
  TABS=[];
  if(profile&&profile.profile_type==="backend"){TABS.push(["site","Editar site"],["fotos","Fotos"],["booking","Booking"],["perfis","Perfis e acessos"])}
- if(profile){TABS.push(["agenda","Agenda"],["tarefas","Tarefas"],["repertorio","Repertório"])}
+ if(profile){TABS.push(["agenda","Agenda"],["tarefas","Tarefas"],["repertorio","Repertório"]);if(SB.schema==="davinfac_bd")TABS.push(["ficheiros","Ficheiros internos"])}
  var nav=$("tabs");nav.innerHTML="";
  TABS.forEach(function(t,i){var b=document.createElement("button");b.textContent=t[1];b.onclick=function(){show(t[0],b)};nav.appendChild(b);if(i===0)show(t[0],b)});
  if(!TABS.length)$("panel").innerHTML="";
 }
 function show(tab,btn){Array.prototype.forEach.call($("tabs").children,function(b){b.classList.remove("on")});if(btn)btn.classList.add("on");
- ({site:tabSite,fotos:tabFotos,booking:tabBooking,perfis:tabPerfis,agenda:tabAgenda,tarefas:tabTasks,repertorio:tabRep}[tab])()
+ ({site:tabSite,fotos:tabFotos,booking:tabBooking,perfis:tabPerfis,agenda:tabAgenda,tarefas:tabTasks,repertorio:tabRep,ficheiros:tabFiles}[tab])()
  .catch(function(e){msg(e.message,false)})}
 
-/* ---- Editar site (Backend) ---- */
+/* ---- Editar site (Backend): formulário campo a campo, sem JSON cru ---- */
+var LABELS={heroTitle:"Título principal",heroTitleTop:"Título (topo)",heroTitleBottom:"Título (baixo)",heroKicker:"Linha acima do título",heroSubtitle:"Subtítulo",heroTagline:"Frase principal",tagline:"Tagline",about:"Sobre",aboutText:"Sobre (texto)",aboutTitle:"Título Sobre",footerText:"Rodapé",announcement:"Anúncio",bookingEmail:"Email de booking",instagram:"Instagram (URL)",instagramUrl:"Instagram (URL)",facebook:"Facebook (URL)",facebookUrl:"Facebook (URL)",youtube:"YouTube (URL)",youtubeUrl:"YouTube (URL)",spotify:"Spotify (URL)",tiktok:"TikTok (URL)",bandcamp:"Bandcamp (URL)",heroVideo:"Vídeo principal (URL)",name:"Nome",role:"Função",note:"Nota",link:"Link",href:"Link (URL)",label:"Texto do link",title:"Título",description:"Descrição",period:"Período",price:"Preço",buyUrl:"Link de compra",detail:"Detalhe",status:"Estado",caption:"Legenda",altText:"Texto alternativo",imageUrl:"Imagem (URL)",photoUrl:"Foto (URL)",photoCaption:"Legenda da foto",url:"URL",platform:"Plataforma",icon:"Ícone",published:"Publicado",isVisible:"Visível",sort:"Ordem",sort_order:"Ordem"};
+var HIDE={id:1,hasPin:1,isAdmin:1,created_at:1,updated_at:1,asset_key:1,assetKey:1,imageKey:1,hasCustomImage:1,youtube_id:1,slot:1};
+var SECTION_LABELS={settings:"Textos e links do site",members:"Membros da banda",merch:"Merch / loja",news:"Notícias",photos:"Fotos (lista)",shows:"Shows",siteImages:"Imagens do site",songs:"Músicas publicadas",videos:"Vídeos",bands:"Bandas / trajetória",links:"Links",services:"Serviços",events:"Eventos"};
+function labelFor(k){return LABELS[k]||k.replace(/([A-Z])/g," $1").replace(/^./,function(c){return c.toUpperCase()})}
+function fieldHtml(path,k,v){
+ if(HIDE[k])return "";
+ var lab=labelFor(k);
+ if(typeof v==="boolean")return '<div class="field"><label><input type="checkbox" data-path="'+path+'" data-type="bool" style="width:auto" '+(v?"checked":"")+'> '+esc(lab)+'</label></div>';
+ if(typeof v==="number")return '<div class="field"><label>'+esc(lab)+'</label><input type="number" step="any" data-path="'+path+'" data-type="number" value="'+esc(v)+'"></div>';
+ var s=v==null?"":String(v);
+ if(s.length>90||/text|about|description|detail|note|caption/i.test(k))return '<div class="field"><label>'+esc(lab)+'</label><textarea data-path="'+path+'" data-type="text">'+esc(s)+'</textarea></div>';
+ return '<div class="field"><label>'+esc(lab)+'</label><input data-path="'+path+'" data-type="text" value="'+esc(s)+'"></div>';
+}
+function itemTitle(it,i){return (it&&(it.name||it.title||it.label||it.caption))||("Item "+(i+1))}
 async function tabSite(){
  var rows=await rest("site_content?select=key,data,published,updated_at&order=key");
- var h='<div class="card"><h2>Conteúdo do site</h2><p class="small">Guardar escreve no Supabase e o site público lê de lá ao recarregar. Sem republicar.</p>';
- rows.forEach(function(r,i){h+='<div class="item"><b>'+esc(r.key)+'</b> <span class="small">'+esc(r.updated_at||"")+'</span>'+
-  '<textarea id="content-'+i+'">'+esc(JSON.stringify(r.data,null,2))+'</textarea>'+
-  '<label><input type="checkbox" id="pub-'+i+'" style="width:auto" '+(r.published?"checked":"")+'> Publicado</label> '+
-  '<button data-save="'+i+'" data-key="'+esc(r.key)+'">Guardar</button> <span id="saved-'+i+'" class="small"></span></div>'});
+ window.__content={};
+ var h='<div class="card"><h2>Editar o site</h2><p class="small">Muda os campos e guarda. O site público lê do Supabase ao recarregar — sem Muse, sem republicar. <a href="./" target="_blank">Abrir site público</a></p>';
+ rows.forEach(function(r,ri){
+  window.__content[r.key]=JSON.parse(JSON.stringify(r.data));
+  h+='<details '+(r.key==="settings"?"open":"")+'><summary>'+esc(SECTION_LABELS[r.key]||r.key)+'</summary><div id="sec-'+ri+'">';
+  var d=r.data;
+  if(Array.isArray(d)){
+   if(!d.length)h+='<p class="small">Vazio por agora. Adiciona o primeiro item.</p>';
+   d.forEach(function(it,i){
+    h+='<div class="itemcard"><div class="row"><b>'+esc(itemTitle(it,i))+'</b><button class="ghost" data-up="'+ri+':'+i+'">↑</button><button class="ghost" data-down="'+ri+':'+i+'">↓</button><button class="ghost" data-remove="'+ri+':'+i+'">Remover</button></div>';
+    if(it&&typeof it==="object")Object.keys(it).forEach(function(k){h+=fieldHtml(ri+"."+i+"."+k,k,it[k])});
+    else h+=fieldHtml(ri+"."+i,"title",it);
+    h+='</div>';
+   });
+   h+='<button class="ghost" data-add="'+ri+'">+ Adicionar item</button> ';
+  }else if(d&&typeof d==="object"){
+   Object.keys(d).forEach(function(k){h+=fieldHtml(ri+"."+k,k,d[k])});
+  }
+  h+='<div style="margin-top:12px"><label><input type="checkbox" id="pub-'+ri+'" style="width:auto" '+(r.published?"checked":"")+'> Publicado no site</label> '+
+  '<button data-save="'+ri+'" data-key="'+esc(r.key)+'">Guardar</button> <span id="saved-'+ri+'" class="small"></span></div></div></details>';
+ });
  $("panel").innerHTML=h+"</div>";
- Array.prototype.forEach.call(document.querySelectorAll("[data-save]"),function(b){b.onclick=async function(){
-  var i=b.dataset.save;try{var data=JSON.parse($("content-"+i).value);
-   await rest("site_content?key=eq."+encodeURIComponent(b.dataset.key),{method:"PATCH",json:{data:data,published:$("pub-"+i).checked}});
-   $("saved-"+i).textContent="Salvo ✓ "+new Date().toLocaleTimeString();$("saved-"+i).className="ok";msg("Guardado no Supabase. Recarrega o site público para ver.",true);
-  }catch(e){$("saved-"+i).textContent="Não salvou: "+e.message;$("saved-"+i).className="err"}}});
+ function collect(ri){
+  var key=rows[ri].key,data=JSON.parse(JSON.stringify(window.__content[key]));
+  Array.prototype.forEach.call(document.querySelectorAll('[data-path^="'+ri+'."]'),function(el){
+   var parts=el.dataset.path.split(".").slice(1),cur=data;
+   for(var j=0;j<parts.length-1;j++)cur=cur[parts[j]];
+   var last=parts[parts.length-1];
+   cur[last]=el.dataset.type==="bool"?el.checked:el.dataset.type==="number"?(el.value===""?0:Number(el.value)):el.value;
+  });
+  return data;
+ }
+ async function save(ri,key,data){
+  await rest("site_content?key=eq."+encodeURIComponent(key),{method:"PATCH",json:{data:data,published:$("pub-"+ri).checked}});
+  window.__content[key]=data;
+  $("saved-"+ri).textContent="Salvo ✓ "+new Date().toLocaleTimeString()+" — recarrega o site para ver";$("saved-"+ri).className="ok";
+ }
+ bind("[data-save]",async function(b){var ri=+b.dataset.save;try{await save(ri,b.dataset.key,collect(ri));msg("Guardado no Supabase.",true)}catch(e){$("saved-"+ri).textContent="Não salvou: "+e.message;$("saved-"+ri).className="err"}});
+ bind("[data-add]",async function(b){var ri=+b.dataset.add,key=rows[ri].key,data=collect(ri);
+  var tpl=data.length&&typeof data[0]==="object"?JSON.parse(JSON.stringify(data[data.length-1])):{title:"",description:"",published:true};
+  if(tpl.id!==undefined)tpl.id=Date.now(); if(tpl.name!==undefined)tpl.name="Novo item"; if(tpl.title!==undefined)tpl.title="Novo item";
+  data.push(tpl);await save(ri,key,data);tabSite()});
+ bind("[data-remove]",async function(b){if(!confirm("Remover este item do site?"))return;var a=b.dataset.remove.split(":"),ri=+a[0],key=rows[ri].key,data=collect(ri);data.splice(+a[1],1);await save(ri,key,data);tabSite()});
+ function move(attr,dir){bind("["+attr+"]",async function(b){var a=b.getAttribute(attr).split(":"),ri=+a[0],i=+a[1],key=rows[ri].key,data=collect(ri),j=i+dir;if(j<0||j>=data.length)return;var t=data[i];data[i]=data[j];data[j]=t;await save(ri,key,data);tabSite()})}
+ move("data-up",-1);move("data-down",1);
 }
 /* ---- Fotos (Backend) ---- */
 async function tabFotos(){
@@ -148,6 +203,20 @@ async function tabRep(){
  $("rp-add").onclick=async function(){await rest("repertoire",{method:"POST",json:{title:$("rp-title").value,status:$("rp-status").value,notes:$("rp-notes").value}});tabRep()};
  bind("[data-del]",async function(b){await rest("repertoire?id=eq."+b.dataset.del,{method:"DELETE"});tabRep()});
 }
+
+/* ---- Ficheiros internos (músicos) ---- */
+async function tabFiles(){
+ var list=await api("/storage/v1/object/list/davinfac-internal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prefix:"",limit:100,sortBy:{column:"created_at",order:"desc"}})});
+ var h='<div class="card"><h2>Ficheiros internos da banda</h2><p class="small">Privado: só músicos aprovados e Backend. Letras, VS, setlists, áudios de ensaio.</p><input type="file" id="intfile"><button id="intup">Enviar ficheiro</button></div><div class="card">';
+ if(!list.length)h+='<p class="small">Sem ficheiros ainda.</p>';
+ list.forEach(function(f){h+='<div class="item"><b>'+esc(f.name)+'</b> <button class="ghost" data-dl="'+esc(f.name)+'">Abrir</button> <button class="ghost" data-fdel="'+esc(f.name)+'">Apagar</button></div>'});
+ $("panel").innerHTML=h+"</div>";
+ $("intup").onclick=async function(){var f=$("intfile").files[0];if(!f)return msg("Escolhe um ficheiro.",false);
+  var path=Date.now()+"-"+f.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+  try{await api("/storage/v1/object/davinfac-internal/"+path,{method:"POST",headers:{"Content-Type":f.type||"application/octet-stream"},body:f});msg("Ficheiro enviado.",true);tabFiles()}catch(e){msg(e.message,false)}};
+ bind("[data-dl]",async function(b){var d=await api("/storage/v1/object/sign/davinfac-internal/"+encodeURIComponent(b.dataset.dl),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({expiresIn:3600})});window.open(SB.url+"/storage/v1"+d.signedURL,"_blank")});
+ bind("[data-fdel]",async function(b){if(confirm("Apagar ficheiro?")){await api("/storage/v1/object/davinfac-internal/"+encodeURIComponent(b.dataset.fdel),{method:"DELETE"});tabFiles()}});
+}
 /* ---- Booking + Perfis (Backend) ---- */
 async function tabBooking(){
  var rows=await rest("booking_messages?select=*&order=created_at.desc");
@@ -162,7 +231,8 @@ async function tabBooking(){
 async function tabPerfis(){
  var profs=await rest("profiles?select=*&order=id");
  var reqs=await rest("access_requests?select=*&order=created_at.desc");
- var h='<div class="card"><h2>Pedidos de acesso</h2>';
+ var invite="Malta, o backend da banda é aqui: "+location.href.split('#')[0]+"\n1) Cria conta com o teu email\n2) Entra e pede acesso Músico\n3) Eu aprovo e ficas com agenda, tarefas, repertório e ficheiros internos.\nNão precisa de Muse nem PIN.";
+ var h='<div class="card"><h2>Convidar músicos</h2><textarea id="invite" readonly style="min-height:110px;font-family:inherit">'+esc(invite)+'</textarea><button id="copyinvite">Copiar convite (WhatsApp)</button></div><div class="card"><h2>Pedidos de acesso</h2>';
  var pend=reqs.filter(function(r){return r.status==="pending"});
  if(!pend.length)h+='<p class="small">Sem pedidos pendentes.</p>';
  pend.forEach(function(r){h+='<div class="item"><b>'+esc(r.name||"")+'</b> '+esc(r.email)+' · pede '+esc(r.requested_role)+
@@ -172,6 +242,7 @@ async function tabPerfis(){
  h+='</div><div class="card"><h2>Perfis</h2>';
  profs.forEach(function(p){h+='<div class="item"><b>'+esc(p.name)+'</b> <span class="small">'+esc(p.role||"")+' · '+esc(p.profile_type)+' · '+(p.auth_user_id?"ligado: "+esc(p.email||""):"sem login ligado")+'</span></div>'});
  $("panel").innerHTML=h+"</div>";
+ $("copyinvite").onclick=function(){navigator.clipboard.writeText($("invite").value).then(function(){msg("Convite copiado.",true)})};
  bind("[data-approve]",async function(b){var pid=$("link-"+b.dataset.approve).value;
   await rest("profiles?id=eq."+pid,{method:"PATCH",json:{auth_user_id:b.dataset.uid,email:b.dataset.email}});
   await rest("access_requests?id=eq."+b.dataset.approve,{method:"PATCH",json:{status:"approved"}});
