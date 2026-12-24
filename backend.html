@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DAVINFAC — Backend</title>
+<title>DAVINFAC — Login músicos</title>
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#0b0b0f;color:#eee}
 header{padding:16px 20px;background:#15151d;display:flex;gap:12px;align-items:center;flex-wrap:wrap}h1{font-size:20px;margin:0}
@@ -11,20 +11,56 @@ textarea{min-height:220px;font-family:ui-monospace,monospace;font-size:13px}.car
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}.small{font-size:13px;color:#aaa}.ok{color:#4ade80}.err{color:#f87171}
 img.thumb{width:110px;height:80px;object-fit:cover;border-radius:8px}.item{border-top:1px solid #262633;padding:10px 0}
 label{font-size:13px;color:#bbb}a{color:#fb7185}.field{margin:8px 0}.field textarea{min-height:70px;font-family:inherit}.itemcard{background:#101018;border:1px solid #262633;border-radius:10px;padding:12px;margin:10px 0}.steps{display:flex;gap:8px;flex-wrap:wrap}.step{flex:1;min-width:160px;background:#101018;border:1px solid #262633;border-radius:10px;padding:12px}.step b{color:#fb7185}details{margin:10px 0}summary{cursor:pointer;padding:8px 0;font-weight:600}
-</style></head><body>
-<header><h1>DAVINFAC — Backend</h1><span id="who" class="small"></span><span style="flex:1"></span>
+</style><!-- pin-copy:start --><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&display=swap" rel="stylesheet"><style>
+:root{--pin-bg:#0a0908;--pin-surface:#161311;--pin-ink:#ece4d4;--pin-accent:#ff5a1f;--pin-line:#2c2620;--pin-muted:#a89c88}
+body{background:var(--pin-bg);color:var(--pin-ink)}
+header{background:var(--pin-surface);border-bottom:1px solid var(--pin-line)}
+h1,h2,h3,button,.tabs button{font-family:Oswald,Impact,"Arial Narrow",sans-serif;letter-spacing:.06em;text-transform:uppercase}
+h1 span{color:var(--pin-accent)}
+button{background:var(--pin-accent);color:#0a0908;font-weight:700;border-radius:4px}
+button.ghost{background:transparent;color:var(--pin-ink);border:1px solid var(--pin-line)}
+button:disabled{opacity:.45;cursor:not-allowed}
+input,textarea,select{background:#0f0d0b;color:var(--pin-ink);border:1px solid var(--pin-line);border-radius:4px}
+.card,.itemcard,.step{background:var(--pin-surface);border:1px solid var(--pin-line);border-radius:6px}
+.item{border-top:1px solid var(--pin-line)}
+.small,label{color:var(--pin-muted)}
+a{color:var(--pin-accent)}
+.tabs button{background:transparent;color:var(--pin-ink);border:1px solid var(--pin-line)}
+.tabs button.on{background:var(--pin-accent);color:#0a0908;border-color:var(--pin-accent)}
+.step b{color:var(--pin-accent)}
+.pin-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;margin:16px 0}
+.pin-card{background:#0f0d0b;border:1px solid var(--pin-line);border-radius:6px;padding:18px;text-align:center}
+.pin-card.backend{border-color:var(--pin-accent)}
+.pin-avatar{width:64px;height:64px;margin:0 auto 10px;border-radius:50%;background:var(--pin-surface);
+ border:2px solid var(--pin-accent);display:grid;place-items:center;
+ font-family:Oswald,Impact,sans-serif;font-size:24px;font-weight:700;color:var(--pin-accent)}
+.pin-card .pin-name{font-family:Oswald,Impact,sans-serif;font-size:19px;text-transform:uppercase;letter-spacing:.05em}
+.pin-card .pin-role{color:var(--pin-muted);font-size:13px;margin:2px 0 12px}
+.pin-card input{text-align:center;letter-spacing:.35em;font-size:18px}
+.pin-card button{width:100%}
+details.email-fallback{opacity:.85}
+details.email-fallback summary{cursor:pointer;color:var(--pin-muted);font-size:13px;padding:4px 0}
+.subnav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.subnav button{background:transparent;color:var(--pin-ink);border:1px solid var(--pin-line)}
+.subnav button.on{background:var(--pin-accent);color:#0a0908;border-color:var(--pin-accent)}
+</style><!-- pin-copy:end --></head><body>
+<header><h1>DAVIN<span>FAC</span> — Login músicos</h1><span id="who" class="small"></span><span style="flex:1"></span>
 <a href="./">Ver site público</a><button id="logout" class="ghost" hidden>Sair</button></header>
 <main>
-<section id="auth" class="card">
-<h2>Entrar — sem Muse, só email e palavra-passe</h2>
-<div class="steps"><div class="step"><b>1.</b> Cria conta com o teu email</div><div class="step"><b>2.</b> Com convite: entra logo. Sem convite: pede acesso</div><div class="step"><b>3.</b> Agenda, tarefas, repertório e ficheiros abrem</div></div>
-<p class="small">Isto corre no site da banda + Supabase do Daan. Não precisas de conta Muse nem de PIN.</p>
+<!-- pin-copy:start --><section id="pin-auth" class="card">
+<h2>Login músicos</h2>
+<p class="small">Escolhe o teu perfil e mete o teu PIN (4 a 12 caracteres). Sem Muse, sem email.</p>
+<div id="pin-grid" class="pin-grid"><p class="small">A carregar perfis…</p></div>
+<p id="pin-msg"></p>
+</section>
+<!-- pin-copy:end --><details id="auth" class="card email-fallback"><summary>Backend — entrar com email (fallback)</summary>
+<p class="small">Isto corre no site da banda + Supabase do Daan. Fallback do Backend. Os músicos entram pelo PIN, acima.</p>
 <label>Email</label><input id="email" type="email" autocomplete="email">
 <label>Palavra-passe</label><input id="password" type="password" autocomplete="current-password">
 <div class="row"><button id="login">Entrar</button><button id="signup" class="ghost">Criar conta</button></div>
 <p class="small"><a href="#" id="reset">Esqueci a palavra-passe</a> · Sem aprovação, não vês agenda/tarefas nem editas o site.</p>
 <div id="newpw" hidden><h3>Definir nova palavra-passe</h3><label>Nova palavra-passe</label><input id="password2" type="password" autocomplete="new-password"><button id="setpw">Guardar palavra-passe</button></div><p id="authmsg"></p>
-</section>
+</details>
 
 <section id="app" hidden>
 <div id="noprofile" class="card" hidden>
@@ -231,7 +267,7 @@ async function tabBooking(){
 async function tabPerfis(){
  var profs=await rest("profiles?select=*&order=id");
  var reqs=await rest("access_requests?select=*&order=created_at.desc");
- var invite="Malta, o backend da banda é aqui: "+location.href.split('#')[0]+"\n1) Cria conta com o teu email\n2) Entra e pede acesso Músico\n3) Eu aprovo e ficas com agenda, tarefas, repertório e ficheiros internos.\nNão precisa de Muse nem PIN.";
+ var invite="Malta, o backend da banda é aqui: "+location.href.split('#')[0]+"\n1) Cria conta com o teu email\n2) Entra e pede acesso Músico\n3) Eu aprovo e ficas com agenda, tarefas, repertório e ficheiros internos.\nNão precisa de Muse.";
  var h='<div class="card"><h2>Convidar músicos</h2><textarea id="invite" readonly style="min-height:110px;font-family:inherit">'+esc(invite)+'</textarea><button id="copyinvite">Copiar convite (WhatsApp)</button></div><div class="card"><h2>Pedidos de acesso</h2>';
  var pend=reqs.filter(function(r){return r.status==="pending"});
  if(!pend.length)h+='<p class="small">Sem pedidos pendentes.</p>';
@@ -296,7 +332,7 @@ var h=new URLSearchParams(location.hash.slice(1));
 if(h.get("error")||h.get("error_code")){amsg(pt(new Error(h.get("error_description")||h.get("error_code")||h.get("error"))));history.replaceState(null,"",location.pathname)}
 if(h.get("type")==="recovery"&&h.get("access_token")){$("newpw").hidden=false;amsg("Link aceite. Define a tua palavra-passe abaixo.",true)}
 var hint=document.createElement("p");hint.className="small";
-hint.textContent="Conta do Daan: danielinlisbon351@gmail.com (mesma nos 3 backends). Musicos: criar conta com o vosso email e pedir acesso.";
+hint.textContent="Fallback discreto do Backend. Músicos: usem o PIN na grelha acima.";
 $("auth").appendChild(hint);
 })();
 
@@ -334,8 +370,8 @@ buildTabs=function(){
  TABS=[];
  if(profile){
   TABS.push(["painel","Painel"],["metas","Metas"],["referencias","Referências"],["agenda","Agenda"],["tarefas","Tarefas"],["repertorio","Repertório"],["planos","Planos"],["ficheiros","Ficheiros internos"],["membros","Membros"]);
-  if(isBE())TABS.push(["site","Editar site"],["fotos","Fotos"],["booking","Booking"],["utilizadores","Convites e utilizadores"]);
-  TABS.push(["ajuda","Ajuda"]);
+  if(isBE())TABS.push(["site","Editar site"],["fotos","Fotos"],["booking","Booking"],["utilizadores","Backend"]);
+  TABS.push(["ajuda","Como publicar"]);
  }
  var nav=$("tabs");nav.innerHTML="";
  TABS.forEach(function(t,i){var b=document.createElement("button");b.textContent=t[1];b.onclick=function(){show(t[0],b)};nav.appendChild(b);if(i===0)show(t[0],b)});
@@ -512,7 +548,7 @@ async function tabMembros(){
  var mem=await members();
  $("panel").innerHTML='<div class="card"><h2>Membros</h2>'+mem.map(function(m){
   return '<div class="item"><b>'+esc(m.name)+'</b> <span class="small">'+esc(m.role||"")+' · '+(m.profile_type==="backend"?"Backend":"Músico")+' · '+(m.active?(m.linked?"com login":"sem login ainda"):"desativado")+'</span></div>'}).join("")+
-  '<p class="small">Gerir membros, convites e utilizadores: aba Convites e utilizadores (só Backend). Membros públicos do site: Editar site → Membros da banda.</p></div>';
+  '<p class="small">Gerir membros, convites e utilizadores: aba Backend (só Backend). Membros públicos do site: Editar site → Membros da banda.</p></div>';
 }
 
 async function sha256(s){var b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));
@@ -524,7 +560,7 @@ async function tabUsers(){
  var profs=await rest("profiles?select=*&order=id");
  var reqs=await rest("access_requests?select=*&order=created_at.desc");
  var invs=await rest("invites?select=*&order=created_at.desc");
- var h='<div class="card"><h2>Criar convite</h2><p class="small">Gera um link com código para mandares no WhatsApp. O músico cria conta, abre o link e entra logo — sem Muse, sem PIN, sem esperar aprovação. O código só aparece agora; na base fica só o hash.</p>'+
+ var h='<div class="card"><h2>Criar convite</h2><p class="small">Gera um link com código para mandares no WhatsApp. O músico cria conta, abre o link e entra logo — sem Muse, sem esperar aprovação. O código só aparece agora; na base fica só o hash.</p>'+
  '<div class="row"><div><label>Para quem (nome)</label><input id="iv-label"></div><div><label>Email (opcional, trava o convite a esse email)</label><input id="iv-email" type="email"></div></div>'+
  '<div class="row"><div><label>Papel</label><select id="iv-role"><option value="musician">Músico</option><option value="backend">Backend (editar site)</option></select></div>'+
  '<div><label>Ligar ao perfil</label><select id="iv-profile"><option value="">Criar perfil novo</option>'+profs.map(function(p){return '<option value="'+p.id+'">'+esc(p.name)+' ('+esc(p.profile_type)+')'+(p.auth_user_id?" — já ligado":"")+'</option>'}).join("")+'</select></div>'+
@@ -569,7 +605,7 @@ async function tabUsers(){
    profile_type:$("iv-role").value,profile_id:$("iv-profile").value?+$("iv-profile").value:null,
    code_hash:await sha256(code),max_uses:Math.max(1,+$("iv-uses").value||1),expires_at:exp,created_by:session.user.id}});
   var link=location.origin+location.pathname+"?invite="+code;
-  var txt="Malta, backend da DAVINFAC (agenda, tarefas, repertório, ficheiros): "+link+"\n1) Abre o link\n2) Cria conta com o teu email e palavra-passe\n3) Carrega em 'Usar convite e entrar'\nCódigo: "+code+" (válido "+days+" dias). Não precisa de Muse nem PIN.";
+  var txt="Malta, backend da DAVINFAC (agenda, tarefas, repertório, ficheiros): "+link+"\n1) Abre o link\n2) Cria conta com o teu email e palavra-passe\n3) Carrega em 'Usar convite e entrar'\nCódigo: "+code+" (válido "+days+" dias). Não precisa de Muse.";
   $("iv-out").innerHTML='<div class="itemcard"><b>Convite criado — copia agora, o código não volta a aparecer:</b><textarea id="iv-txt" readonly style="min-height:110px;font-family:inherit">'+esc(txt)+'</textarea><button id="iv-copy">Copiar para WhatsApp</button></div>';
   $("iv-copy").onclick=function(){navigator.clipboard.writeText($("iv-txt").value).then(function(){msg("Convite copiado.",true)})};
   saved();
@@ -595,8 +631,8 @@ async function tabUsers(){
 function tabAjuda(){
  $("panel").innerHTML='<div class="card"><h2>Como usar — sem Muse</h2>'+
  '<p><b>Músicos:</b> Painel, Metas, Referências, Agenda, Tarefas, Repertório, Planos e Ficheiros internos. Criam eventos/tarefas/músicas internos; não editam o site nem veem booking.</p>'+
- '<p><b>Backend (Daan):</b> Editar site, Fotos, Booking e Convites e utilizadores. Só o Backend publica no site (evento, foto, texto).</p>'+
- '<p><b>Convidar um músico:</b> Convites e utilizadores → Criar convite → Copiar para WhatsApp → manda o link. Ele cria conta e entra logo. Revoga quando quiseres.</p>'+
+ '<p><b>Backend (Daan):</b> Editar site, Fotos, Booking e Backend. Só o Backend publica no site (evento, foto, texto).</p>'+
+ '<p><b>Convidar um músico:</b> Backend → Criar convite → Copiar para WhatsApp → manda o link. Ele cria conta e entra logo. Revoga quando quiseres.</p>'+
  '<p><b>Sem convite:</b> a pessoa cria conta, pede acesso, e aprovas em Pedidos de acesso ligando ao perfil certo.</p>'+
  '<p><b>Desativar:</b> corta o acesso sem apagar perfil nem histórico. Nunca ficas sem Backend ativo — o sistema recusa.</p>'+
  '<p><b>Publicar:</b> guardar aqui reflete no site público ao recarregar. Sem republicar, sem créditos Muse.</p></div>';
@@ -605,4 +641,314 @@ if(profile)buildTabs();
 inviteCard();
 })();
 
-</script></body></html>
+</script><!-- pin-copy:start --><script>
+/* pin-copy: login PIN (cópia do espaço) + aba Backend + Como publicar */
+(function(){
+var PIN_FN="https://xdjwpdunahkbtjnnntog.supabase.co/functions/v1/davinfac-pin";
+var LS_KEY="davinfac-pin-session";
+var pinProfiles=[];
+
+function pinMsg(t,ok){var m=$("pin-msg");if(m){m.textContent=t||"";m.className=ok?"ok":"err"}}
+function isAdminProfile(p){return !!(p&&(p.profile_type==="backend"||p.is_admin))}
+function normalizeProfile(p){
+ if(!p)return p;
+ if(p.is_admin&&p.profile_type!=="backend")p.profile_type="backend";
+ return p;
+}
+function initials(name){
+ var parts=String(name||"?").trim().split(/\s+/);
+ return ((parts[0]||"?")[0]+(parts.length>1?parts[parts.length-1][0]:"")).toUpperCase();
+}
+async function pinCall(action,payload,auth){
+ var headers={apikey:SB.key,"Content-Type":"application/json",
+  Authorization:"Bearer "+((auth&&session&&session.access_token)?session.access_token:SB.key)};
+ var r=await fetch(PIN_FN,{method:"POST",headers:headers,
+  body:JSON.stringify(Object.assign({action:action},payload||{}))});
+ var txt=await r.text(),data=null;
+ try{data=txt?JSON.parse(txt):null}catch(e){data=null}
+ if(!r.ok)throw new Error((data&&(data.error||data.message||data.msg))||("HTTP "+r.status));
+ return data;
+}
+function asList(data){
+ if(Array.isArray(data))return data;
+ if(data)return data.profiles||data.users||data.data||data.items||[];
+ return [];
+}
+function validPin(pin){return typeof pin==="string"&&pin.length>=4&&pin.length<=12}
+
+/* ---- sessão JWT em localStorage ---- */
+function storeSession(sess,prof,user){
+ var rec={access_token:sess.access_token,refresh_token:sess.refresh_token||null,
+  expires_at:sess.expires_at||null,profile:prof||null,user:user||sess.user||null};
+ try{localStorage.setItem(LS_KEY,JSON.stringify(rec))}catch(e){}
+ try{sessionStorage.setItem("sb-session-"+SB.schema,JSON.stringify(rec))}catch(e){}
+ return rec;
+}
+function readStored(){
+ try{return JSON.parse(localStorage.getItem(LS_KEY)||"null")}catch(e){return null}
+}
+function clearStored(){
+ try{localStorage.removeItem(LS_KEY)}catch(e){}
+ try{sessionStorage.removeItem("sb-session-"+SB.schema)}catch(e){}
+}
+function expired(rec){
+ if(!rec||!rec.expires_at)return false;
+ var t=typeof rec.expires_at==="number"?rec.expires_at*1000:Date.parse(rec.expires_at);
+ return !!t&&t<Date.now()+30000;
+}
+
+/* ---- grelha de login: Backend primeiro, depois músicos ---- */
+async function loadProfiles(){
+ var grid=$("pin-grid");if(!grid)return;
+ try{
+  pinProfiles=asList(await pinCall("profiles",{}))
+   .filter(function(p){return p&&p.active!==false})
+   .sort(function(a,b){
+     var d=(isAdminProfile(b)?1:0)-(isAdminProfile(a)?1:0);
+     return d||String(a.name||"").localeCompare(String(b.name||""));
+   });
+  if(!pinProfiles.length){
+   grid.innerHTML='<p class="small">Sem perfis ativos. O Backend cria os utilizadores e define os PINs na aba Backend.</p>';
+   return;
+  }
+  grid.innerHTML=pinProfiles.map(function(p){
+   var admin=isAdminProfile(p);
+   var hasPin=!(p.has_pin===false||p.hasPin===false||p.pin_set===false);
+   return '<form class="pin-card'+(admin?" backend":"")+'" data-pin-profile="'+esc(p.id)+'">'+
+    '<div class="pin-avatar">'+esc(initials(p.name))+'</div>'+
+    '<div class="pin-name">'+esc(p.name||"")+'</div>'+
+    '<div class="pin-role">'+esc(admin?"Backend — editar o site":(p.role||"Músico"))+'</div>'+
+    (hasPin
+      ? '<input type="password" autocomplete="one-time-code" minlength="4" maxlength="12" placeholder="PIN" aria-label="PIN de '+esc(p.name||"")+'">'+
+        '<button type="submit">Entrar</button>'
+      : '<p class="small">PIN por definir — pede ao Backend.</p><button type="submit" disabled>Entrar</button>')+
+    '</form>';
+  }).join("");
+  Array.prototype.forEach.call(grid.querySelectorAll("form[data-pin-profile]"),function(form){
+   form.onsubmit=function(ev){ev.preventDefault();doLogin(form)};
+  });
+ }catch(e){
+  grid.innerHTML='<p class="small">Não consegui carregar os perfis ('+esc(e.message)+').</p>'+
+   '<button class="ghost" id="pin-retry" type="button">Tentar outra vez</button>';
+  var b=$("pin-retry");if(b)b.onclick=loadProfiles;
+ }
+}
+async function doLogin(form){
+ var id=form.getAttribute("data-pin-profile");
+ var input=form.querySelector("input[type=password]");
+ var pin=input?input.value:"";
+ var prof=pinProfiles.filter(function(p){return String(p.id)===String(id)})[0]||null;
+ if(!validPin(pin)){pinMsg("PIN: 4 a 12 caracteres.");if(input)input.focus();return}
+ var btn=form.querySelector("button");if(btn)btn.disabled=true;
+ pinMsg("A entrar…",true);
+ try{
+  var data=await pinCall("login",{profile_id:isNaN(+id)?id:+id,id:isNaN(+id)?id:+id,pin:pin});
+  var sess=(data&&(data.session||data))||{};
+  var token=sess.access_token||sess.token||sess.jwt;
+  if(!token)throw new Error("Resposta sem sessão. Fala com o Backend.");
+  sess.access_token=token;
+  var prof2=normalizeProfile((data&&(data.profile||data.user_profile))||prof);
+  session=storeSession(sess,prof2,data&&data.user);
+  if(input)input.value="";
+  pinMsg("",true);
+  await boot();
+ }catch(e){
+  pinMsg(/pin|credencial|invalid|unauthor/i.test(e.message)?"PIN errado. Tenta outra vez.":e.message);
+  if(input){input.value="";input.focus()}
+ }finally{if(btn)btn.disabled=false}
+}
+
+/* ---- boot: aceita sessão PIN (localStorage) e mantém email como fallback ---- */
+var _bootPin=boot;
+boot=async function(){
+ var stored=readStored();
+ if(stored&&stored.access_token&&!session)session=stored;
+ var bootErr=null;
+ try{await _bootPin()}catch(e){bootErr=e}
+ if(!profile&&stored&&stored.profile){
+  /* JWT da Edge Function sem utilizador Supabase Auth legível: usa o perfil devolvido no login */
+  profile=normalizeProfile(stored.profile);
+  if(session&&!session.user)session.user=stored.user||{id:profile.auth_user_id||null,email:profile.email||""};
+ }
+ if(profile){
+  normalizeProfile(profile);
+  $("auth").hidden=true;
+  var pa=$("pin-auth");if(pa)pa.hidden=true;
+  $("app").hidden=false;$("logout").hidden=false;
+  var np=$("noprofile");if(np)np.hidden=true;
+  var ic=$("invitecard");if(ic)ic.hidden=true;
+  $("who").textContent=profile.name+" ("+(isAdminProfile(profile)?"Backend":"Músico")+")";
+  buildTabs();
+ }else if(bootErr&&stored){
+  clearStored();session=null;
+ }
+};
+$("logout").onclick=function(){session=null;profile=null;clearStored();location.reload()};
+
+/* ---- abas do espaço: Painel/Metas/Referências/Agenda/Tarefas/Repertório/
+        Planos/Backend/Como publicar (Backend só admin) ---- */
+var _buildTabsPin=buildTabs;
+buildTabs=function(){
+ _buildTabsPin();
+ if(profile){var pa=$("pin-auth");if(pa)pa.hidden=true}
+ var nav=$("tabs");if(!nav)return;
+ var backendBtn=null,helpBtn=null;
+ Array.prototype.forEach.call(nav.children,function(b){
+  var t=b.textContent.trim();
+  if(t==="Editar site")b.dataset.pinSub="site";
+  else if(t==="Fotos")b.dataset.pinSub="fotos";
+  else if(t==="Booking")b.dataset.pinSub="booking";
+  if(b.dataset.pinSub||t==="Ficheiros internos"||t==="Membros")b.hidden=true;
+  else if(t==="Backend"){b.textContent="Backend";backendBtn=b}
+  else if(t==="Como publicar"){b.textContent="Como publicar";helpBtn=b}
+ });
+ if(backendBtn){
+  if(!isAdminProfile(profile))backendBtn.hidden=true;
+  backendBtn.onclick=function(){markTab(backendBtn);tabBackendPin()};
+  nav.appendChild(backendBtn);
+ }
+ if(helpBtn){
+  helpBtn.onclick=function(){markTab(helpBtn);tabComoPublicar()};
+  nav.appendChild(helpBtn);
+ }
+};
+function markTab(btn){
+ Array.prototype.forEach.call($("tabs").children,function(b){b.classList.remove("on")});
+ if(btn)btn.classList.add("on");
+}
+function subnavHtml(active){
+ var items=[["users","Utilizadores e PINs"],["site","Editar site"],["fotos","Fotos"],["booking","Booking"]];
+ return '<div class="subnav" id="pin-subnav">'+items.map(function(it){
+  return '<button type="button" data-pin-go="'+it[0]+'"'+(it[0]===active?' class="on"':'')+'>'+it[1]+'</button>';
+ }).join("")+'</div>';
+}
+function bindSubnav(){
+ Array.prototype.forEach.call(document.querySelectorAll("[data-pin-go]"),function(b){
+  b.onclick=function(){
+   var go=b.dataset.pinGo;
+   if(go==="users"){tabBackendPin();return}
+   var target=document.querySelector('#tabs button[data-pin-sub="'+go+'"]');
+   if(!target){msg("Secção indisponível para este perfil.",false);return}
+   window.__pinSubnavPending=go;
+   target.click();
+   /* manter "Backend" como aba ativa (o botão da subsecção está escondido) */
+   Array.prototype.forEach.call($("tabs").children,function(x){
+    x.classList.toggle("on",x.textContent.trim()==="Backend");
+   });
+  };
+ });
+}
+/* repõe a subnav do Backend por cima de Editar site/Fotos/Booking */
+new MutationObserver(function(){
+ var go=window.__pinSubnavPending;if(!go)return;
+ var panel=$("panel");
+ if(!panel||$("pin-subnav"))return;
+ if(!panel.innerHTML.trim())return;
+ window.__pinSubnavPending=null;
+ var wrap=document.createElement("div");
+ wrap.innerHTML=subnavHtml(go);
+ panel.insertBefore(wrap.firstChild,panel.firstChild);
+ bindSubnav();
+}).observe($("panel"),{childList:true});
+
+/* ---- aba Backend (só admin): utilizadores/PINs + site/fotos/booking ---- */
+async function tabBackendPin(){
+ if(!isAdminProfile(profile)){msg("Aba Backend: só o Backend.",false);return}
+ var users=[];
+ try{users=asList(await pinCall("list_profiles",{},true))}
+ catch(e){
+  try{users=asList(await pinCall("profiles",{}))}catch(e2){}
+  msg("list_profiles falhou ("+e.message+"). A mostrar perfis de leitura; criar/reset/remover podem falhar até a função estar pronta.",false);
+ }
+ var h=subnavHtml("users")+
+ '<div class="card"><h2>Backend — utilizadores e PINs</h2>'+
+ '<p class="small">Só o Backend gere isto. O PIN atual nunca é mostrado (fica só o hash no servidor): para trocar, define um PIN novo (reset). Músicos não editam o site nem veem booking.</p>'+
+ '<div class="row"><div><label>Nome</label><input id="nu-name"></div>'+
+ '<div><label>Função</label><input id="nu-role" placeholder="Bateria, guitarra…"></div>'+
+ '<div><label>Tipo</label><select id="nu-type"><option value="musician">Músico</option><option value="backend">Backend</option></select></div>'+
+ '<div><label>PIN inicial (4–12)</label><input id="nu-pin" type="password" autocomplete="new-password" minlength="4" maxlength="12"></div></div>'+
+ '<button id="nu-add" type="button">Adicionar utilizador</button></div>'+
+ '<div class="card"><h2>Utilizadores</h2>';
+ if(!users.length)h+='<p class="small">Sem utilizadores devolvidos pela função.</p>';
+ users.forEach(function(u){
+  var admin=isAdminProfile(u);
+  var hasPin=!(u.has_pin===false||u.hasPin===false||u.pin_set===false);
+  h+='<div class="item"><div class="row">'+
+   '<input id="uu-name-'+esc(u.id)+'" value="'+esc(u.name||"")+'" aria-label="Nome">'+
+   '<input id="uu-role-'+esc(u.id)+'" value="'+esc(u.role||"")+'" placeholder="Função" aria-label="Função">'+
+   '<select id="uu-type-'+esc(u.id)+'"><option value="musician"'+(!admin?" selected":"")+'>Músico</option>'+
+   '<option value="backend"'+(admin?" selected":"")+'>Backend</option></select>'+
+   '<label class="small"><input type="checkbox" id="uu-active-'+esc(u.id)+'" style="width:auto"'+(u.active===false?"":" checked")+'> Ativo</label></div>'+
+   '<span class="small">'+(admin?"Backend":"Músico")+' · PIN '+(hasPin?"definido":"por definir")+(u.active===false?" · <b>desativado</b>":"")+'</span>'+
+   '<div class="row"><button type="button" data-uu-save="'+esc(u.id)+'">Guardar</button>'+
+   '<input type="password" id="uu-pin-'+esc(u.id)+'" placeholder="Novo PIN (4–12)" autocomplete="new-password" minlength="4" maxlength="12">'+
+   '<button type="button" class="ghost" data-uu-reset="'+esc(u.id)+'">Reset PIN</button>'+
+   '<button type="button" class="ghost" data-uu-remove="'+esc(u.id)+'" data-uu-name="'+esc(u.name||"")+'">Remover</button></div></div>';
+ });
+ $("panel").innerHTML=h+"</div>";
+ bindSubnav();
+ $("nu-add").onclick=async function(){
+  var name=$("nu-name").value.trim(),pin=$("nu-pin").value;
+  if(!name)return msg("Nome obrigatório.",false);
+  if(!validPin(pin))return msg("PIN inicial: 4 a 12 caracteres.",false);
+  try{
+   await pinCall("add_musician",{name:name,role:$("nu-role").value.trim(),
+    profile_type:$("nu-type").value,is_admin:$("nu-type").value==="backend",pin:pin},true);
+   $("nu-pin").value="";msg("Utilizador adicionado. Entrega o PIN em mão/WhatsApp — não fica registado aqui.",true);
+   tabBackendPin();
+  }catch(e){msg(e.message,false)}
+ };
+ bind("[data-uu-save]",async function(b){
+  var id=b.dataset.uuSave,type=$("uu-type-"+id).value;
+  await rest("profiles?id=eq."+id,{method:"PATCH",json:{name:$("uu-name-"+id).value.trim(),role:$("uu-role-"+id).value.trim(),profile_type:type,is_admin:type==="backend"}});
+  await pinCall($("uu-active-"+id).checked?"reactivate_musician":"deactivate_musician",{profile_id:id},true).catch(function(){});
+  msg("Guardado ✓",true);tabBackendPin();
+ });
+ bind("[data-uu-reset]",async function(b){
+  var id=b.dataset.uuReset,pin=$("uu-pin-"+id).value;
+  if(!validPin(pin))return msg("Novo PIN: 4 a 12 caracteres.",false);
+  await pinCall("reset",{profile_id:isNaN(+id)?id:+id,id:isNaN(+id)?id:+id,pin:pin},true);
+  $("uu-pin-"+id).value="";
+  msg("PIN reposto. Entrega o PIN novo ao músico — não fica registado aqui.",true);
+ });
+ bind("[data-uu-remove]",async function(b){
+  var id=b.dataset.uuRemove;
+  if(profile&&String(profile.id)===String(id)&&!confirm("És tu. Remover o teu próprio acesso Backend?"))return;
+  if(!confirm("Remover "+(b.dataset.uuName||"este utilizador")+"? Perde o acesso por PIN."))return;
+  await pinCall("remove_musician",{profile_id:isNaN(+id)?id:+id,id:isNaN(+id)?id:+id},true);
+  msg("Utilizador removido.",true);tabBackendPin();
+ });
+}
+
+/* ---- aba Como publicar ---- */
+function tabComoPublicar(){
+ $("panel").innerHTML='<div class="card"><h2>Como publicar</h2>'+
+ '<p><b>Guardar = publicar.</b> O site público lê do Supabase: guardas aqui, recarregas o site e está lá. Sem Muse, sem republicar, sem créditos.</p>'+
+ '<h3>Músicos</h3><p>Painel, Metas, Referências, Agenda, Tarefas, Repertório e Planos são internos da banda. Eventos que crias ficam internos — só o Backend os põe no site. Não editas o site nem vês booking.</p>'+
+ '<h3>Backend (admin)</h3>'+
+ '<p><b>Editar site:</b> aba Backend → Editar site → muda os campos → Guardar em cada secção. Desmarca "Publicado no site" para esconder uma secção sem apagar.</p>'+
+ '<p><b>Fotos:</b> aba Backend → Fotos → enviar foto publica logo; Ocultar tira do site sem apagar.</p>'+
+ '<p><b>Shows no site:</b> Agenda → evento → "Publicar no site" (só Backend vê esse botão).</p>'+
+ '<p><b>Booking:</b> aba Backend → Booking. Só o Backend vê as mensagens.</p>'+
+ '<p><b>Utilizadores e PINs:</b> aba Backend → Utilizadores e PINs. Adiciona o músico com um PIN inicial, entrega-lho em mão/WhatsApp e ele entra em "Login músicos" no site. PIN esquecido = Reset PIN aqui. Remover/desativar corta o acesso sem apagar o histórico.</p>'+
+ '<p><b>Login:</b> perfil + PIN na grelha. Email/palavra-passe fica só como fallback discreto do Backend, no fundo do ecrã de login.</p></div>';
+}
+
+/* ---- arranque ---- */
+(async function(){
+ var stored=readStored();
+ if(stored&&stored.access_token){
+  if(expired(stored)&&stored.refresh_token){
+   try{
+    var d=await api("/auth/v1/token?grant_type=refresh_token",{method:"POST",
+     headers:{"Content-Type":"application/json"},body:JSON.stringify({refresh_token:stored.refresh_token})});
+    session=storeSession(d,stored.profile,stored.user);
+   }catch(e){clearStored();session=null}
+  }else if(expired(stored)){clearStored();session=null}
+  else session=stored;
+  if(session){try{await boot()}catch(e){}}
+ }
+ if(!profile)loadProfiles();
+})();
+})();
+</script><!-- pin-copy:end --></body></html>
