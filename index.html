@@ -92,4 +92,35 @@ document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
 addEventListener('scroll',()=>{document.querySelectorAll('[data-parallax]').forEach(el=>{el.style.transform='translateY('+(scrollY*el.dataset.parallax)+'px)'})},{passive:true});
 const lb=document.getElementById('lb');document.querySelectorAll('.gal img').forEach(i=>i.onclick=()=>{lb.querySelector('img').src=i.src;lb.style.display='grid'});lb.onclick=()=>lb.style.display='none';
 document.getElementById('booking-form').addEventListener('submit',function(e){e.preventDefault();var f=new FormData(this);var s=this.dataset.subject+(f.get('assunto')||f.get('tipo')||'');var b=[...f.entries()].map(x=>x[0]+': '+x[1]).join('\n');location.href='mailto:danielinlisbon351@gmail.com?subject='+encodeURIComponent(s)+'&body='+encodeURIComponent(b)});
-</script></body></html>
+</script><!-- supabase-sites-loader -->
+<script>
+(function(){
+ var SB={url:"https://xdjwpdunahkbtjnnntog.supabase.co",key:"sb_publishable_CBszZPfzHNmsDCYVH3Vvyg_F2yTXt0R",schema:"davinfac_bd"};
+ function h(extra){var o={apikey:SB.key,Authorization:"Bearer "+SB.key,"Accept-Profile":SB.schema,"Content-Profile":SB.schema};for(var k in extra)o[k]=extra[k];return o}
+ window.__sb=SB;
+ fetch(SB.url+"/rest/v1/site_content?key=eq.settings&select=data",{headers:h()})
+  .then(function(r){return r.json()}).then(function(rows){
+    if(!rows||!rows[0])return; var s=rows[0].data||{};
+    var map={footerText:"footer",tagline:null,heroTagline:null,heroSubtitle:null,about:null,aboutText:null};
+    if(s.footerText){var f=document.querySelector("footer");if(f)f.textContent=s.footerText}
+    document.documentElement.dataset.supabase="connected";
+    window.__sbSettings=s;
+  }).catch(function(){document.documentElement.dataset.supabase="offline-fallback"});
+ fetch(SB.url+"/rest/v1/media?published=eq.true&public_url=not.is.null&select=asset_key,public_url,caption&order=sort_order",{headers:h()})
+  .then(function(r){return r.json()}).then(function(rows){
+    if(!rows||!rows.length)return; window.__sbMedia=rows;
+    var imgs=document.querySelectorAll(".gallery img");
+    rows.forEach(function(m,i){if(imgs[i]&&m.public_url){imgs[i].src=m.public_url;if(m.caption)imgs[i].alt=m.caption}});
+  }).catch(function(){});
+ var form=document.getElementById("booking-form");
+ if(form){form.addEventListener("submit",function(ev){
+   var fd=new FormData(form),data={};fd.forEach(function(v,k){data[k]=v});
+   fetch(SB.url+"/rest/v1/booking_messages",{method:"POST",headers:h({"Content-Type":"application/json",Prefer:"return=minimal"}),
+     body:JSON.stringify({name:data.name||data.nome||"",email:data.email||"",message:data.message||data.mensagem||"",data:data})})
+    .then(function(r){if(r.ok){form.reset();alert("Mensagem enviada. Obrigado!")}})
+    .catch(function(){});
+   ev.preventDefault();
+ })}
+})();
+</script>
+</body></html>
