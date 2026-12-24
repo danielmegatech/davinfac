@@ -53,11 +53,11 @@ details.email-fallback summary{cursor:pointer;color:var(--pin-muted);font-size:1
 <div id="pin-grid" class="pin-grid"><p class="small">A carregar perfis…</p></div>
 <p id="pin-msg"></p>
 </section>
-<!-- pin-copy:end --><details id="auth" class="card email-fallback"><summary>Backend — entrar com email (fallback)</summary>
-<p class="small">Isto corre no site da banda + Supabase do Daan. Fallback do Backend. Os músicos entram pelo PIN, acima.</p>
+<!-- pin-copy:end --><details id="auth" class="card email-fallback" open><summary>Backend (Daan) — entrar com email para definir os PINs</summary>
+<p class="small"><b>Primeiro acesso:</b> ainda nenhum PIN foi definido, por isso os botões da grelha estão bloqueados. Entra aqui com o teu email de Backend (danielinlisbon351@gmail.com) e a palavra-passe que definiste; vais cair direto em Backend → Utilizadores e PINs para definir o PIN de cada um. Depois disso, todos entram só pelo PIN. <b>Sem registo público:</b> estranhos não criam contas.</p>
 <label>Email</label><input id="email" type="email" autocomplete="email">
 <label>Palavra-passe</label><input id="password" type="password" autocomplete="current-password">
-<div class="row"><button id="login">Entrar</button><button id="signup" class="ghost">Criar conta</button></div>
+<div class="row"><button id="login">Entrar</button></div>
 <p class="small"><a href="#" id="reset">Esqueci a palavra-passe</a> · Sem aprovação, não vês agenda/tarefas nem editas o site.</p>
 <div id="newpw" hidden><h3>Definir nova palavra-passe</h3><label>Nova palavra-passe</label><input id="password2" type="password" autocomplete="new-password"><button id="setpw">Guardar palavra-passe</button></div><p id="authmsg"></p>
 </details>
@@ -89,9 +89,6 @@ function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){retur
 
 $("login").onclick=async function(){try{var d=await api("/auth/v1/token?grant_type=password",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:$("email").value.trim(),password:$("password").value})});
  session=d;sessionStorage.setItem("sb-session-"+SB.schema,JSON.stringify(d));await boot()}catch(e){$("authmsg").textContent=e.message;$("authmsg").className="err"}};
-$("signup").onclick=async function(){try{var d=await api("/auth/v1/signup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:$("email").value.trim(),password:$("password").value})});
- if(d.access_token){session=d;sessionStorage.setItem("sb-session-"+SB.schema,JSON.stringify(d));await boot()}
- else{$("authmsg").textContent="Conta criada. Confirma o email (se pedido) e entra.";$("authmsg").className="ok"}}catch(e){$("authmsg").textContent=e.message;$("authmsg").className="err"}};
 $("reset").onclick=async function(ev){ev.preventDefault();var em=$("email").value.trim();if(!em){$("authmsg").textContent="Escreve o email primeiro.";$("authmsg").className="err";return}
  try{await api("/auth/v1/recover",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:em,redirect_to:location.origin+location.pathname})});
  $("authmsg").textContent="Se a conta existir, chegou um email para repor a palavra-passe.";$("authmsg").className="ok"}catch(e){$("authmsg").textContent=e.message;$("authmsg").className="err"}};
@@ -304,17 +301,12 @@ function creds(){var em=$("email").value.trim().toLowerCase(),pw=$("password").v
  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))throw new Error("Escreve um email valido.");
  if(pw.length<6)throw new Error("Palavra-passe: minimo 6 caracteres.");
  return{email:em,password:pw}}
-function busy(b){["login","signup","reset","setpw"].forEach(function(id){if($(id))$(id).disabled=b})}
+function busy(b){["login","reset","setpw"].forEach(function(id){if($(id))$(id).disabled=b})}
 var here=location.origin+location.pathname;
 $("login").onclick=async function(){busy(true);try{var c=creds();
  session=await api("/auth/v1/token?grant_type=password",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(c)});
  sessionStorage.setItem(SKEY,JSON.stringify(session));amsg("A entrar...",true);await boot()}
  catch(e){amsg(pt(e))}finally{busy(false)}};
-$("signup").onclick=async function(){busy(true);try{var c=creds();
- var d=await api("/auth/v1/signup?redirect_to="+encodeURIComponent(here),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(c)});
- if(d.access_token){session=d;sessionStorage.setItem(SKEY,JSON.stringify(d));amsg("Conta criada. A entrar...",true);await boot()}
- else if(d.id||d.user){amsg("Se este email ainda nao tinha conta, ela foi criada. Se ja tinhas conta, entra ou usa 'Esqueci a palavra-passe'.")}
- else amsg("Conta criada. Agora carrega em Entrar.",true)}
  catch(e){amsg(pt(e))}finally{busy(false)}};
 $("reset").onclick=async function(ev){ev.preventDefault();busy(true);try{
  var em=$("email").value.trim().toLowerCase();
@@ -332,7 +324,7 @@ var h=new URLSearchParams(location.hash.slice(1));
 if(h.get("error")||h.get("error_code")){amsg(pt(new Error(h.get("error_description")||h.get("error_code")||h.get("error"))));history.replaceState(null,"",location.pathname)}
 if(h.get("type")==="recovery"&&h.get("access_token")){$("newpw").hidden=false;amsg("Link aceite. Define a tua palavra-passe abaixo.",true)}
 var hint=document.createElement("p");hint.className="small";
-hint.textContent="Fallback discreto do Backend. Músicos: usem o PIN na grelha acima.";
+hint.textContent="Só o Backend entra por email. Músicos: PIN na grelha acima, depois de o Backend o definir.";
 $("auth").appendChild(hint);
 })();
 
@@ -779,6 +771,10 @@ boot=async function(){
   var ic=$("invitecard");if(ic)ic.hidden=true;
   $("who").textContent=profile.name+" ("+(isAdminProfile(profile)?"Backend":"Músico")+")";
   buildTabs();
+  if(isAdminProfile(profile)&&pinProfiles.some(function(x){return x.has_pin===false})){
+   var bb=Array.prototype.filter.call($("tabs").children,function(x){return x.textContent.trim()==="Backend"})[0];
+   if(bb){markTab(bb);tabBackendPin();msg("Define o PIN de cada utilizador aqui (campo Novo PIN → Reset PIN). Depois todos entram só pelo PIN.",true)}
+  }
  }else if(bootErr&&stored){
   clearStored();session=null;
  }
@@ -931,7 +927,7 @@ function tabComoPublicar(){
  '<p><b>Shows no site:</b> Agenda → evento → "Publicar no site" (só Backend vê esse botão).</p>'+
  '<p><b>Booking:</b> aba Backend → Booking. Só o Backend vê as mensagens.</p>'+
  '<p><b>Utilizadores e PINs:</b> aba Backend → Utilizadores e PINs. Adiciona o músico com um PIN inicial, entrega-lho em mão/WhatsApp e ele entra em "Login músicos" no site. PIN esquecido = Reset PIN aqui. Remover/desativar corta o acesso sem apagar o histórico.</p>'+
- '<p><b>Login:</b> perfil + PIN na grelha. Email/palavra-passe fica só como fallback discreto do Backend, no fundo do ecrã de login.</p></div>';
+ '<p><b>Login:</b> perfil + PIN na grelha. Email/palavra-passe é só do Backend. Sem registo público.</p></div>';
 }
 
 /* ---- arranque ---- */
