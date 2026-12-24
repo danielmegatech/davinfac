@@ -10,7 +10,20 @@ textarea{min-height:220px;font-family:ui-monospace,monospace;font-size:13px}.car
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.tabs button{background:#262633}.tabs button.on{background:#e11d48}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}.small{font-size:13px;color:#aaa}.ok{color:#4ade80}.err{color:#f87171}
 img.thumb{width:110px;height:80px;object-fit:cover;border-radius:8px}.item{border-top:1px solid #262633;padding:10px 0}
-label{font-size:13px;color:#bbb}a{color:#fb7185}.field{margin:8px 0}.field textarea{min-height:70px;font-family:inherit}.itemcard{background:#101018;border:1px solid #262633;border-radius:10px;padding:12px;margin:10px 0}.steps{display:flex;gap:8px;flex-wrap:wrap}.step{flex:1;min-width:160px;background:#101018;border:1px solid #262633;border-radius:10px;padding:12px}.step b{color:#fb7185}details{margin:10px 0}summary{cursor:pointer;padding:8px 0;font-weight:600}
+label{font-size:13px;color:#bbb}a{color:#fb7185}
+.wall-post{white-space:pre-wrap;word-break:break-word;margin:8px 0}
+.og-card{display:flex;gap:12px;border:1px solid var(--pin-line,#333);border-radius:6px;padding:10px;margin:10px 0;text-decoration:none;color:inherit;background:#0f0d0b}
+.og-card img{width:150px;max-width:40%;height:100px;object-fit:cover;border-radius:4px;flex:none}
+.og-card b{display:block;margin-bottom:4px}.og-card .small{display:block}
+.react-row{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.react-row button{background:transparent;color:var(--pin-ink,#eee);border:1px solid var(--pin-line,#333);padding:5px 10px;font-size:15px}
+.react-row button.on{border-color:var(--pin-accent,#ff5a1f);background:rgba(255,90,31,.15)}
+.wall-comments{border-top:1px solid var(--pin-line,#333);margin-top:10px;padding-top:8px}
+.wall-comment{padding:6px 0;border-bottom:1px dashed rgba(255,255,255,.06);white-space:pre-wrap;word-break:break-word}
+.wall-comment .row input{margin:0}.wall-comment button,.wall-head button{padding:4px 9px;font-size:12px}
+.wall-head{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+textarea.wall-body{min-height:80px;font-family:inherit}
+select.tk-reassign{width:auto;padding:5px;margin:0 0 0 6px;font-size:13px}.field{margin:8px 0}.field textarea{min-height:70px;font-family:inherit}.itemcard{background:#101018;border:1px solid #262633;border-radius:10px;padding:12px;margin:10px 0}.steps{display:flex;gap:8px;flex-wrap:wrap}.step{flex:1;min-width:160px;background:#101018;border:1px solid #262633;border-radius:10px;padding:12px}.step b{color:#fb7185}details{margin:10px 0}summary{cursor:pointer;padding:8px 0;font-weight:600}
 </style><!-- pin-copy:start --><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&display=swap" rel="stylesheet"><style>
 :root{--pin-bg:#0a0908;--pin-surface:#161311;--pin-ink:#ece4d4;--pin-accent:#ff5a1f;--pin-line:#2c2620;--pin-muted:#a89c88}
 body{background:var(--pin-bg);color:var(--pin-ink)}
@@ -307,7 +320,6 @@ $("login").onclick=async function(){busy(true);try{var c=creds();
  session=await api("/auth/v1/token?grant_type=password",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(c)});
  sessionStorage.setItem(SKEY,JSON.stringify(session));amsg("A entrar...",true);await boot()}
  catch(e){amsg(pt(e))}finally{busy(false)}};
- catch(e){amsg(pt(e))}finally{busy(false)}};
 $("reset").onclick=async function(ev){ev.preventDefault();busy(true);try{
  var em=$("email").value.trim().toLowerCase();
  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))throw new Error("Escreve primeiro o email da conta.");
@@ -361,7 +373,7 @@ boot=async function(){await _boot();inviteCard();if(profile)buildTabs()};
 buildTabs=function(){
  TABS=[];
  if(profile){
-  TABS.push(["painel","Painel"],["metas","Metas"],["referencias","Referências"],["agenda","Agenda"],["tarefas","Tarefas"],["repertorio","Repertório"],["planos","Planos"],["ficheiros","Ficheiros internos"],["membros","Membros"]);
+  TABS.push(["painel","Painel"],["mural","Mural"],["metas","Metas"],["referencias","Referências"],["agenda","Agenda"],["tarefas","Tarefas"],["repertorio","Repertório"],["planos","Planos"],["ficheiros","Ficheiros internos"],["membros","Membros"]);
   if(isBE())TABS.push(["site","Editar site"],["fotos","Fotos"],["booking","Booking"],["utilizadores","Backend"]);
   TABS.push(["ajuda","Como publicar"]);
  }
@@ -370,7 +382,7 @@ buildTabs=function(){
  if(!TABS.length)$("panel").innerHTML="";
 };
 show=function(tab,btn){Array.prototype.forEach.call($("tabs").children,function(b){b.classList.remove("on")});if(btn)btn.classList.add("on");
- ({painel:tabPainel,metas:tabMetas,referencias:tabRefs,agenda:tabAgenda2,tarefas:tabTasks2,repertorio:tabRep2,planos:tabPlanos,ficheiros:tabFiles,membros:tabMembros,site:tabSite,fotos:tabFotos,booking:tabBooking,utilizadores:tabUsers,ajuda:tabAjuda}[tab])()
+ ({painel:tabPainel,mural:tabMural,metas:tabMetas,referencias:tabRefs,agenda:tabAgenda2,tarefas:tabTasks2,repertorio:tabRep2,planos:tabPlanos,ficheiros:tabFiles,membros:tabMembros,site:tabSite,fotos:tabFotos,booking:tabBooking,utilizadores:tabUsers,ajuda:tabAjuda}[tab])()
  .catch(function(e){msg(e.message,false)})};
 
 async function tabPainel(){
@@ -380,7 +392,7 @@ async function tabPainel(){
  var gl=await rest("goals?select=*&order=id.desc");
  var rf=await rest("references?select=id,author_profile_id");
  var next=ag.filter(function(r){return !r.starts_at||r.starts_at>=new Date().toISOString()}).slice(0,5);
- var mine=tk.filter(function(r){return !r.done&&(r.assignee===profile.name||!r.assignee||r.assignee==="Toda a banda")});
+ var mine=tk.filter(function(r){return !r.done&&(r.assignee_profile_id===profile.id||(!r.assignee_profile_id&&(r.assignee===profile.name||!r.assignee||r.assignee==="Toda a banda")))});
  var h='<div class="card"><h2>Painel da banda</h2><div class="steps">'+
   '<div class="step"><b>'+next.length+'</b><br>Próximos eventos</div>'+
   '<div class="step"><b>'+mine.length+'</b><br>Tarefas para fazer</div>'+
@@ -391,6 +403,150 @@ async function tabPainel(){
  if(gl.length)h+='<div class="card"><h2>Meta da banda</h2><b>'+esc(gl[0].title)+'</b><p class="small">'+esc(gl[0].description||"")+(gl[0].due_date?" · prazo "+esc(gl[0].due_date):"")+'</p></div>';
  $("panel").innerHTML=h;
  bind("[data-done]",async function(b){await rest("tasks?id=eq."+b.dataset.done,{method:"PATCH",json:{done:true}});saved();tabPainel()});
+}
+
+/* ---- Mural da banda: posts texto+link (preview OG), comentários, reações ---- */
+var WALL_EMOJIS=["🔥","❤️","🤘","👍","😂","🎸","👏","😮"];
+function wallName(mem,id){
+ var m=mem.find(function(x){return x.id===id});
+ if(!m)return "Membro";
+ return m.profile_type==="backend"?"Backend":m.name;
+}
+function linkify(s){
+ return esc(s).replace(/https?:\/\/[^\s<]+/g,function(u){
+  var trail="";while(/[).,!?]$/.test(u)){trail=u.slice(-1)+trail;u=u.slice(0,-1)}
+  return '<a href="'+u+'" target="_blank" rel="noopener noreferrer">'+u+"</a>"+trail;
+ });
+}
+function ogCardHtml(p){
+ if(!p.link_url)return "";
+ var inner=(p.og_image?'<img src="'+esc(p.og_image)+'" alt="" loading="lazy" referrerpolicy="no-referrer">':"")+
+  "<span><b>"+esc(p.og_title||p.link_url)+"</b>"+
+  (p.og_description?'<span class="small">'+esc(p.og_description)+"</span>":"")+
+  '<span class="small">'+esc(p.og_site_name||"")+"</span></span>";
+ return '<a class="og-card" href="'+esc(p.link_url)+'" target="_blank" rel="noopener noreferrer">'+inner+"</a>";
+}
+async function ogPreview(url){
+ return api("/functions/v1/davinfac-pin",{method:"POST",headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({action:"og",url:url})});
+}
+async function tabMural(){
+ var preview=null;
+ $("panel").innerHTML='<div class="card"><h2>Mural da banda</h2>'+
+  '<p class="small">Só a banda vê. Cola um link (YouTube, Spotify, notícia, referência) e ele ganha preview.</p>'+
+  '<textarea id="wall-body" class="wall-body" maxlength="4000" placeholder="O que queres partilhar com a banda?"></textarea>'+
+  '<label>Link (opcional)</label><input id="wall-link" type="url" maxlength="2048" placeholder="https://…">'+
+  '<div id="wall-preview"></div>'+
+  '<div class="row"><button id="wall-check" class="ghost">Ver preview do link</button>'+
+  '<button id="wall-post">Publicar no mural</button></div></div>'+
+  '<div id="wall-list"><div class="card"><p class="small">A carregar mural…</p></div></div>';
+
+ function currentLink(){
+  var link=$("wall-link").value.trim();
+  if(!link){var m=$("wall-body").value.match(/https?:\/\/[^\s]+/);if(m)link=m[0].replace(/[).,!?]+$/,"")}
+  return link;
+ }
+ async function fetchPreview(){
+  var link=currentLink();
+  if(!link){preview=null;$("wall-preview").innerHTML="";return null}
+  $("wall-preview").innerHTML='<p class="small">A ler preview do link…</p>';
+  try{
+   preview=await ogPreview(link);preview._for=link;
+   $("wall-preview").innerHTML=ogCardHtml({link_url:preview.url||link,og_title:preview.title,
+    og_description:preview.description,og_image:preview.image,og_site_name:preview.site_name});
+  }catch(e){
+   preview=null;
+   $("wall-preview").innerHTML='<p class="small">Sem preview ('+esc(e.message)+'). O link publica na mesma.</p>';
+  }
+  return preview;
+ }
+ $("wall-link").onchange=function(){preview=null;$("wall-preview").innerHTML=""};
+ $("wall-check").onclick=function(){fetchPreview().catch(function(e){msg(e.message,false)})};
+ $("wall-post").onclick=async function(){
+  var body=$("wall-body").value.trim(),link=currentLink();
+  if(!body&&!link)return msg("Escreve alguma coisa ou cola um link.",false);
+  var btn=$("wall-post");btn.disabled=true;
+  try{
+   if(link&&(!preview||preview._for!==link))await fetchPreview();
+   var p=preview&&preview._for===link?preview:null;
+   await rest("wall_posts",{method:"POST",json:{
+    author_profile_id:profile.id,body:body,link_url:(p&&p.url)||link,
+    og_title:p?p.title||"":"",og_description:p?p.description||"":"",
+    og_image:p?p.image||"":"",og_site_name:p?p.site_name||"":""}});
+   $("wall-body").value="";$("wall-link").value="";$("wall-preview").innerHTML="";preview=null;
+   saved();await loadWall();
+  }catch(e){msg(e.message,false)}finally{btn.disabled=false}
+ };
+
+ async function loadWall(){
+  var posts=await rest("wall_posts?select=*&order=created_at.desc,id.desc&limit=100");
+  var mem=await members();
+  var comments=[],reactions=[];
+  if(posts.length){
+   var ids=posts.map(function(p){return p.id}).join(",");
+   comments=await rest("wall_comments?select=*&post_id=in.("+ids+")&order=created_at.asc,id.asc&limit=1000");
+   reactions=await rest("wall_reactions?select=*&post_id=in.("+ids+")&limit=2000");
+  }
+  if(!posts.length){
+   $("wall-list").innerHTML='<div class="card"><p class="small">Mural vazio. Publica a primeira referência, vídeo ou ideia.</p></div>';
+   return;
+  }
+  var h="";
+  posts.forEach(function(p){
+   var mine=p.author_profile_id===profile.id;
+   h+='<div class="card"><div class="wall-head"><b>'+esc(wallName(mem,p.author_profile_id))+"</b>"+
+    '<span class="small">'+esc(dstr(p.created_at))+"</span><span style=\"flex:1\"></span>"+
+    ((mine||isBE())?'<button class="ghost" data-wall-del="'+p.id+'">Apagar</button>':"")+"</div>";
+   if(p.body)h+='<p class="wall-post">'+linkify(p.body)+"</p>";
+   h+=ogCardHtml(p);
+   h+='<div class="react-row">'+WALL_EMOJIS.map(function(e){
+     var rs=reactions.filter(function(r){return r.post_id===p.id&&r.emoji===e});
+     var on=rs.some(function(r){return r.profile_id===profile.id});
+     var who=rs.map(function(r){return wallName(mem,r.profile_id)}).join(", ");
+     return '<button class="'+(on?"on":"")+'" data-react="'+p.id+'" data-emoji="'+e+'" title="'+esc(who)+'">'+e+(rs.length?" "+rs.length:"")+"</button>";
+    }).join("")+"</div>";
+   var cs=comments.filter(function(c){return c.post_id===p.id});
+   h+='<div class="wall-comments">'+cs.map(function(c){
+     return '<div class="wall-comment"><b>'+esc(wallName(mem,c.author_profile_id))+"</b> "+
+      '<span class="small">'+esc(dstr(c.created_at))+"</span> "+linkify(c.body)+
+      ((c.author_profile_id===profile.id||isBE())?' <button class="ghost" data-comment-del="'+c.id+'">Apagar</button>':"")+"</div>";
+    }).join("")+
+    '<div class="row" style="margin-top:8px"><input id="wc-'+p.id+'" maxlength="2000" placeholder="Comentar…" style="margin:0">'+
+    '<button data-comment-add="'+p.id+'" style="flex:none">Comentar</button></div></div></div>';
+  });
+  $("wall-list").innerHTML=h;
+  bind("[data-wall-del]",async function(b){
+   if(confirm("Apagar este post do mural?")){
+    await rest("wall_posts?id=eq."+b.dataset.wallDel,{method:"DELETE"});await loadWall();
+   }});
+  bind("[data-comment-del]",async function(b){
+   if(confirm("Apagar comentário?")){
+    await rest("wall_comments?id=eq."+b.dataset.commentDel,{method:"DELETE"});await loadWall();
+   }});
+  bind("[data-comment-add]",async function(b){
+   var inp=$("wc-"+b.dataset.commentAdd),text=inp.value.trim();
+   if(!text)return;
+   await rest("wall_comments",{method:"POST",json:{
+    post_id:+b.dataset.commentAdd,author_profile_id:profile.id,body:text}});
+   await loadWall();
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-comment-add]"),function(b){
+   var inp=$("wc-"+b.dataset.commentAdd);
+   if(inp)inp.onkeydown=function(ev){if(ev.key==="Enter"){ev.preventDefault();b.click()}};
+  });
+  bind("[data-react]",async function(b){
+   var pid=+b.dataset.react,emoji=b.dataset.emoji,on=b.classList.contains("on");
+   b.disabled=true;
+   try{
+    if(on)await rest("wall_reactions?post_id=eq."+pid+"&profile_id=eq."+profile.id+
+      "&emoji=eq."+encodeURIComponent(emoji),{method:"DELETE"});
+    else await rest("wall_reactions",{method:"POST",json:{
+      post_id:pid,profile_id:profile.id,emoji:emoji}});
+    await loadWall();
+   }catch(e){msg(e.message,false);b.disabled=false}
+  });
+ }
+ await loadWall();
 }
 
 async function tabAgenda2(){
@@ -416,21 +572,61 @@ async function tabAgenda2(){
  bind("[data-del]",async function(b){if(confirm("Apagar evento?")){await rest("agenda?id=eq."+b.dataset.del,{method:"DELETE"});tabAgenda2()}});
 }
 
+var tkFilter="abertas";
 async function tabTasks2(){
  var rows=await rest("tasks?select=*&order=done.asc,id.desc");var mem=await members();
- var h='<div class="card"><h2>Tarefas</h2><label>Tarefa</label><input id="tk-title"><label>Detalhes</label><input id="tk-det">'+
- '<div class="row"><div><label>Responsável</label><select id="tk-who"><option>Toda a banda</option>'+mem.map(function(m){return '<option>'+esc(m.name)+'</option>'}).join("")+'</select></div>'+
+ /* responsaveis: perfis ativos da banda (o perfil Backend e a conta de
+    administracao do Daan; tarefas para ele vao para o perfil de musico) */
+ var people=mem.filter(function(m){return m.active&&m.profile_type!=="backend"});
+ if(!people.length)people=mem.filter(function(m){return m.active});
+ function nameOf(id){var m=mem.find(function(x){return x.id===id});return m?m.name:""}
+ function whoOptions(selectedId,legacy){
+  var h='<option value=""'+(!selectedId&&(!legacy||legacy==="Toda a banda")?" selected":"")+'>Toda a banda</option>';
+  h+=people.map(function(m){
+   return '<option value="'+m.id+'"'+(m.id===selectedId?" selected":"")+">"+esc(m.name)+(m.role?" · "+esc(m.role):"")+"</option>"}).join("");
+  if(!selectedId&&legacy&&legacy!=="Toda a banda"&&!people.some(function(m){return m.name===legacy}))
+   h+='<option value="" selected>'+esc(legacy)+" (antigo)</option>";
+  return h;
+ }
+ var shown=rows.filter(function(r){
+  if(tkFilter==="abertas")return !r.done;
+  if(tkFilter==="minhas")return !r.done&&(r.assignee_profile_id===profile.id||
+   (!r.assignee_profile_id&&(r.assignee===profile.name||!r.assignee||r.assignee==="Toda a banda")));
+  if(tkFilter==="feitas")return r.done;
+  return true;
+ });
+ var h='<div class="card"><h2>Tarefas</h2><p class="small">Partilhadas por toda a banda: quem cria escolhe o responsável entre os perfis ativos; dá para reatribuir em cada linha.</p>'+
+ '<label>Tarefa</label><input id="tk-title"><label>Detalhes</label><input id="tk-det">'+
+ '<div class="row"><div><label>Responsável</label><select id="tk-who">'+whoOptions(null,"")+'</select></div>'+
  '<div><label>Prazo</label><input id="tk-due" type="date"></div><div><label>Prioridade</label><select id="tk-pri"><option>normal</option><option>alta</option><option>baixa</option></select></div></div>'+
- '<button id="tk-add">Adicionar</button></div><div class="card">';
- if(!rows.length)h+='<p class="small">Sem tarefas.</p>';
- rows.forEach(function(r){var d=r.data||{};var late=d.due&&!r.done&&d.due<today();
+ '<button id="tk-add">Adicionar</button></div><div class="card">'+
+ '<div class="row"><div><label>Mostrar</label><select id="tk-filter">'+
+ [["abertas","Abertas"],["minhas","Para mim / toda a banda"],["todas","Todas"],["feitas","Concluídas"]].map(function(f){
+   return '<option value="'+f[0]+'"'+(tkFilter===f[0]?" selected":"")+">"+f[1]+"</option>"}).join("")+
+ '</select></div></div>';
+ if(!shown.length)h+='<p class="small">Sem tarefas aqui.</p>';
+ shown.forEach(function(r){var d=r.data||{};var late=d.due&&!r.done&&d.due<today();
   h+='<div class="item"><label><input type="checkbox" style="width:auto" data-done="'+r.id+'" '+(r.done?"checked":"")+'> '+(r.done?"<s>":"")+esc(r.title)+(r.done?"</s>":"")+'</label>'+
-  ' <span class="small">'+esc(r.assignee||"Toda a banda")+(d.priority==="alta"?" · <b>ALTA</b>":"")+(d.due?' · prazo <span style="'+(late?"color:#f87171":"")+'">'+esc(d.due)+'</span>':"")+'</span>'+
+  '<select class="tk-reassign" data-reassign="'+r.id+'" title="Responsável">'+whoOptions(r.assignee_profile_id,r.assignee)+'</select>'+
+  ' <span class="small">'+(d.priority==="alta"?"<b>ALTA</b> · ":"")+(d.due?'prazo <span style="'+(late?"color:#f87171":"")+'">'+esc(d.due)+'</span> · ':"")+
+  (d.author?"por "+esc(d.author):"")+'</span>'+
   (d.details?'<p class="small">'+esc(d.details)+'</p>':"")+' <button class="ghost" data-del="'+r.id+'">Apagar</button></div>'});
  $("panel").innerHTML=h+"</div>";
+ $("tk-filter").onchange=function(){tkFilter=$("tk-filter").value;tabTasks2()};
  $("tk-add").onclick=async function(){if(!$("tk-title").value.trim())return msg("Tarefa obrigatória.",false);
-  await rest("tasks",{method:"POST",json:{title:$("tk-title").value.trim(),assignee:$("tk-who").value,data:{details:$("tk-det").value,due:$("tk-due").value,priority:$("tk-pri").value,author:profile.name}}});saved();tabTasks2()};
- bind("[data-done]",async function(b){await rest("tasks?id=eq."+b.dataset.done,{method:"PATCH",json:{done:b.checked}});saved()});
+  var who=$("tk-who").value?+$("tk-who").value:null;
+  await rest("tasks",{method:"POST",json:{title:$("tk-title").value.trim(),
+   assignee:who?nameOf(who):"Toda a banda",assignee_profile_id:who,
+   data:{details:$("tk-det").value,due:$("tk-due").value,priority:$("tk-pri").value,author:profile.name}}});
+  saved();tabTasks2()};
+ Array.prototype.forEach.call(document.querySelectorAll("[data-reassign]"),function(sel){
+  sel.onchange=async function(){
+   var who=sel.value?+sel.value:null;
+   try{await rest("tasks?id=eq."+sel.dataset.reassign,{method:"PATCH",json:{
+     assignee:who?nameOf(who):"Toda a banda",assignee_profile_id:who}});saved()}
+   catch(e){msg(e.message,false);tabTasks2()}
+  }});
+ bind("[data-done]",async function(b){await rest("tasks?id=eq."+b.dataset.done,{method:"PATCH",json:{done:b.checked}});saved();tabTasks2()});
  bind("[data-del]",async function(b){if(confirm("Apagar tarefa?")){await rest("tasks?id=eq."+b.dataset.del,{method:"DELETE"});tabTasks2()}});
 }
 
@@ -622,7 +818,7 @@ async function tabUsers(){
 
 function tabAjuda(){
  $("panel").innerHTML='<div class="card"><h2>Como usar — sem Muse</h2>'+
- '<p><b>Músicos:</b> Painel, Metas, Referências, Agenda, Tarefas, Repertório, Planos e Ficheiros internos. Criam eventos/tarefas/músicas internos; não editam o site nem veem booking.</p>'+
+ '<p><b>Músicos:</b> Painel, Mural, Metas, Referências, Agenda, Tarefas, Repertório, Planos e Ficheiros internos. Criam eventos/tarefas/músicas internos; não editam o site nem veem booking.</p>'+
  '<p><b>Backend (Daan):</b> Editar site, Fotos, Booking e Backend. Só o Backend publica no site (evento, foto, texto).</p>'+
  '<p><b>Convidar um músico:</b> Backend → Criar convite → Copiar para WhatsApp → manda o link. Ele entra logo. Revoga quando quiseres.</p>'+
  '<p><b>Sem convite:</b> o Backend define o PIN do perfil fixo e entrega-o ao músico.</p>'+
