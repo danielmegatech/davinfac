@@ -53,8 +53,8 @@ details.email-fallback summary{cursor:pointer;color:var(--pin-muted);font-size:1
 <div id="pin-grid" class="pin-grid"><p class="small">A carregar perfis…</p></div>
 <p id="pin-msg"></p>
 </section>
-<!-- pin-copy:end --><details id="auth" class="card email-fallback" open><summary>Backend (Daan) — entrar com email para definir os PINs</summary>
-<p class="small"><b>Primeiro acesso:</b> ainda nenhum PIN foi definido, por isso os botões da grelha estão bloqueados. Entra aqui com o teu email de Backend (danielinlisbon351@gmail.com) e a palavra-passe que definiste; vais cair direto em Backend → Utilizadores e PINs para definir o PIN de cada um. Depois disso, todos entram só pelo PIN. <b>Sem registo público:</b> estranhos não criam contas.</p>
+<!-- pin-copy:end --><details id="auth" class="card email-fallback" hidden><summary>Recuperação Backend</summary>
+<p class="small">Só para o Backend definir os PINs pela primeira vez. Depois de o PIN do Backend estar definido, isto desaparece e o login é só perfil + PIN.</p>
 <label>Email</label><input id="email" type="email" autocomplete="email">
 <label>Palavra-passe</label><input id="password" type="password" autocomplete="current-password">
 <div class="row"><button id="login">Entrar</button></div>
@@ -324,7 +324,7 @@ var h=new URLSearchParams(location.hash.slice(1));
 if(h.get("error")||h.get("error_code")){amsg(pt(new Error(h.get("error_description")||h.get("error_code")||h.get("error"))));history.replaceState(null,"",location.pathname)}
 if(h.get("type")==="recovery"&&h.get("access_token")){$("newpw").hidden=false;amsg("Link aceite. Define a tua palavra-passe abaixo.",true)}
 var hint=document.createElement("p");hint.className="small";
-hint.textContent="Só o Backend entra por email. Músicos: PIN na grelha acima, depois de o Backend o definir.";
+hint.textContent="Login só por PIN. PIN por definir? Pede ao Backend.";
 $("auth").appendChild(hint);
 })();
 
@@ -552,7 +552,7 @@ async function tabUsers(){
  var profs=await rest("profiles?select=*&order=id");
  var reqs=await rest("access_requests?select=*&order=created_at.desc");
  var invs=await rest("invites?select=*&order=created_at.desc");
- var h='<div class="card"><h2>Criar convite</h2><p class="small">Gera um link com código para mandares no WhatsApp. O músico cria conta, abre o link e entra logo — sem Muse, sem esperar aprovação. O código só aparece agora; na base fica só o hash.</p>'+
+ var h='<div class="card"><h2>Criar convite</h2><p class="small">Gera um link com código para mandares no WhatsApp. O músico abre o link e entra logo — sem Muse, sem esperar aprovação. O código só aparece agora; na base fica só o hash.</p>'+
  '<div class="row"><div><label>Para quem (nome)</label><input id="iv-label"></div><div><label>Email (opcional, trava o convite a esse email)</label><input id="iv-email" type="email"></div></div>'+
  '<div class="row"><div><label>Papel</label><select id="iv-role"><option value="musician">Músico</option><option value="backend">Backend (editar site)</option></select></div>'+
  '<div><label>Ligar ao perfil</label><select id="iv-profile"><option value="">Criar perfil novo</option>'+profs.map(function(p){return '<option value="'+p.id+'">'+esc(p.name)+' ('+esc(p.profile_type)+')'+(p.auth_user_id?" — já ligado":"")+'</option>'}).join("")+'</select></div>'+
@@ -624,8 +624,8 @@ function tabAjuda(){
  $("panel").innerHTML='<div class="card"><h2>Como usar — sem Muse</h2>'+
  '<p><b>Músicos:</b> Painel, Metas, Referências, Agenda, Tarefas, Repertório, Planos e Ficheiros internos. Criam eventos/tarefas/músicas internos; não editam o site nem veem booking.</p>'+
  '<p><b>Backend (Daan):</b> Editar site, Fotos, Booking e Backend. Só o Backend publica no site (evento, foto, texto).</p>'+
- '<p><b>Convidar um músico:</b> Backend → Criar convite → Copiar para WhatsApp → manda o link. Ele cria conta e entra logo. Revoga quando quiseres.</p>'+
- '<p><b>Sem convite:</b> a pessoa cria conta, pede acesso, e aprovas em Pedidos de acesso ligando ao perfil certo.</p>'+
+ '<p><b>Convidar um músico:</b> Backend → Criar convite → Copiar para WhatsApp → manda o link. Ele entra logo. Revoga quando quiseres.</p>'+
+ '<p><b>Sem convite:</b> o Backend define o PIN do perfil fixo e entrega-o ao músico.</p>'+
  '<p><b>Desativar:</b> corta o acesso sem apagar perfil nem histórico. Nunca ficas sem Backend ativo — o sistema recusa.</p>'+
  '<p><b>Publicar:</b> guardar aqui reflete no site público ao recarregar. Sem republicar, sem créditos Muse.</p></div>';
 }
@@ -927,9 +927,21 @@ function tabComoPublicar(){
  '<p><b>Shows no site:</b> Agenda → evento → "Publicar no site" (só Backend vê esse botão).</p>'+
  '<p><b>Booking:</b> aba Backend → Booking. Só o Backend vê as mensagens.</p>'+
  '<p><b>Utilizadores e PINs:</b> aba Backend → Utilizadores e PINs. Adiciona o músico com um PIN inicial, entrega-lho em mão/WhatsApp e ele entra em "Login músicos" no site. PIN esquecido = Reset PIN aqui. Remover/desativar corta o acesso sem apagar o histórico.</p>'+
- '<p><b>Login:</b> perfil + PIN na grelha. Email/palavra-passe é só do Backend. Sem registo público.</p></div>';
+ '<p><b>Login:</b> perfil + PIN na grelha. Perfis fixos, só PIN. Sem email, sem registo público.</p></div>';
 }
 
+
+/* bootstrap oculto: só enquanto Backend sem PIN; revelar com #bootstrap ou 5 cliques no título */
+(function(){
+ var clicks=0;
+ function backendHasPin(){return pinProfiles.some(function(x){return isAdminProfile(x)&&x.has_pin!==false})}
+ function reveal(){var a=$("auth");if(a&&!backendHasPin()){a.hidden=false;a.open=true}}
+ if(location.hash==="#bootstrap")setTimeout(reveal,800);
+ var h=document.querySelector("header h1");
+ if(h)h.addEventListener("click",function(){if(++clicks>=5){clicks=0;reveal()}});
+ var obs=new MutationObserver(function(){if(backendHasPin()){var a=$("auth");if(a)a.hidden=true}});
+ obs.observe($("pin-grid"),{childList:true});
+})();
 /* ---- arranque ---- */
 (async function(){
  var stored=readStored();
