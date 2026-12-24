@@ -17,7 +17,7 @@ label{font-size:13px;color:#bbb}a{color:#fb7185}.field{margin:8px 0}.field texta
 <main>
 <section id="auth" class="card">
 <h2>Entrar — sem Muse, só email e palavra-passe</h2>
-<div class="steps"><div class="step"><b>1.</b> Cria conta com o teu email</div><div class="step"><b>2.</b> Entra e pede acesso (Músico)</div><div class="step"><b>3.</b> O Daan aprova — agenda, tarefas e repertório abrem</div></div>
+<div class="steps"><div class="step"><b>1.</b> Cria conta com o teu email</div><div class="step"><b>2.</b> Com convite: entra logo. Sem convite: pede acesso</div><div class="step"><b>3.</b> Agenda, tarefas, repertório e ficheiros abrem</div></div>
 <p class="small">Isto corre no site da banda + Supabase do Daan. Não precisas de conta Muse nem de PIN.</p>
 <label>Email</label><input id="email" type="email" autocomplete="email">
 <label>Palavra-passe</label><input id="password" type="password" autocomplete="current-password">
@@ -301,4 +301,308 @@ $("auth").appendChild(hint);
 })();
 
 boot().catch(function(e){session=null;$("auth").hidden=false;$("app").hidden=true});
+</script><script>
+/* backoffice v3 DAVINFAC (24 dez): paridade espaço Muse + convites/utilizadores */
+(function(){
+if(SB.schema!=="davinfac_bd")return;
+var isBE=function(){return profile&&profile.profile_type==="backend"};
+function dstr(v){return v?new Date(v).toLocaleString("pt-PT",{dateStyle:"short",timeStyle:"short"}):""}
+function today(){return new Date().toISOString().slice(0,10)}
+async function members(){try{return await rest("rpc/list_members",{method:"POST",json:{}})}catch(e){return[]}}
+function saved(){msg("Salvo ✓ "+new Date().toLocaleTimeString(),true)}
+
+/* convite no link ?invite=CODE */
+var qinvite=new URLSearchParams(location.search).get("invite");
+if(qinvite)sessionStorage.setItem("dav-invite",qinvite.toUpperCase());
+function inviteCard(){
+ var np=$("noprofile");if(!np||$("invitecard"))return;
+ var div=document.createElement("div");div.className="card";div.id="invitecard";
+ div.innerHTML='<h2>Tenho um convite da banda</h2><p class="small">Cola o código do convite (ou abre o link que o Daan te mandou). Entras logo como músico, sem esperar aprovação.</p>'+
+ '<label>Código do convite</label><input id="invcode" placeholder="DAV-XXXX-XXXX" value="'+esc(sessionStorage.getItem("dav-invite")||"")+'">'+
+ '<label>O teu nome</label><input id="invname"><button id="redeem">Usar convite e entrar</button><p id="invmsg"></p>';
+ np.parentNode.insertBefore(div,np.nextSibling);
+ $("redeem").onclick=async function(){
+  try{var r=await rest("rpc/redeem_invite",{method:"POST",json:{p_code:$("invcode").value.trim().toUpperCase(),p_name:$("invname").value.trim()}});
+   sessionStorage.removeItem("dav-invite");$("invmsg").textContent="Bem-vindo, "+r.name+"! A abrir o backoffice...";$("invmsg").className="ok";
+   div.remove();await boot();
+  }catch(e){$("invmsg").textContent=e.message;$("invmsg").className="err"}};
+}
+var _boot=boot;
+boot=async function(){await _boot();inviteCard();if(profile)buildTabs()};
+
+buildTabs=function(){
+ TABS=[];
+ if(profile){
+  TABS.push(["painel","Painel"],["metas","Metas"],["referencias","Referências"],["agenda","Agenda"],["tarefas","Tarefas"],["repertorio","Repertório"],["planos","Planos"],["ficheiros","Ficheiros internos"],["membros","Membros"]);
+  if(isBE())TABS.push(["site","Editar site"],["fotos","Fotos"],["booking","Booking"],["utilizadores","Convites e utilizadores"]);
+  TABS.push(["ajuda","Ajuda"]);
+ }
+ var nav=$("tabs");nav.innerHTML="";
+ TABS.forEach(function(t,i){var b=document.createElement("button");b.textContent=t[1];b.onclick=function(){show(t[0],b)};nav.appendChild(b);if(i===0)show(t[0],b)});
+ if(!TABS.length)$("panel").innerHTML="";
+};
+show=function(tab,btn){Array.prototype.forEach.call($("tabs").children,function(b){b.classList.remove("on")});if(btn)btn.classList.add("on");
+ ({painel:tabPainel,metas:tabMetas,referencias:tabRefs,agenda:tabAgenda2,tarefas:tabTasks2,repertorio:tabRep2,planos:tabPlanos,ficheiros:tabFiles,membros:tabMembros,site:tabSite,fotos:tabFotos,booking:tabBooking,utilizadores:tabUsers,ajuda:tabAjuda}[tab])()
+ .catch(function(e){msg(e.message,false)})};
+
+async function tabPainel(){
+ var ag=await rest("agenda?select=*&order=starts_at.asc.nullslast");
+ var tk=await rest("tasks?select=*&order=id.desc");
+ var rp=await rest("repertoire?select=*");
+ var gl=await rest("goals?select=*&order=id.desc");
+ var rf=await rest("references?select=id,author_profile_id");
+ var next=ag.filter(function(r){return !r.starts_at||r.starts_at>=new Date().toISOString()}).slice(0,5);
+ var mine=tk.filter(function(r){return !r.done&&(r.assignee===profile.name||!r.assignee||r.assignee==="Toda a banda")});
+ var h='<div class="card"><h2>Painel da banda</h2><div class="steps">'+
+  '<div class="step"><b>'+next.length+'</b><br>Próximos eventos</div>'+
+  '<div class="step"><b>'+mine.length+'</b><br>Tarefas para fazer</div>'+
+  '<div class="step"><b>'+rp.length+'</b><br>Músicas ('+rp.filter(function(r){return r.status==="pronta"}).length+' prontas)</div>'+
+  '<div class="step"><b>'+rf.length+'</b><br>Referências</div></div></div>';
+ h+='<div class="card"><h2>Próximos eventos</h2>'+(next.length?next.map(function(r){return '<div class="item"><b>'+esc(r.title)+'</b> <span class="small">'+esc(dstr(r.starts_at))+' '+esc(r.venue||"")+' '+esc(r.city||"")+(r.published?" · no site":" · interno")+'</span></div>'}).join(""):'<p class="small">Sem eventos marcados. Marca o próximo ensaio na Agenda.</p>')+'</div>';
+ h+='<div class="card"><h2>Para fazer agora</h2>'+(mine.length?mine.slice(0,8).map(function(r){return '<div class="item"><label><input type="checkbox" style="width:auto" data-done="'+r.id+'"> '+esc(r.title)+'</label> <span class="small">'+esc(r.assignee||"Toda a banda")+'</span></div>'}).join(""):'<p class="small">Nada pendente. Boa.</p>')+'</div>';
+ if(gl.length)h+='<div class="card"><h2>Meta da banda</h2><b>'+esc(gl[0].title)+'</b><p class="small">'+esc(gl[0].description||"")+(gl[0].due_date?" · prazo "+esc(gl[0].due_date):"")+'</p></div>';
+ $("panel").innerHTML=h;
+ bind("[data-done]",async function(b){await rest("tasks?id=eq."+b.dataset.done,{method:"PATCH",json:{done:true}});saved();tabPainel()});
+}
+
+async function tabAgenda2(){
+ var rows=await rest("agenda?select=*&order=starts_at.asc.nullslast");
+ var h='<div class="card"><h2>Agenda da banda</h2><div class="row"><div><label>Tipo</label><select id="ag-type"><option>ensaio</option><option>show</option><option>reuniao</option><option>gravacao</option><option>outro</option></select></div>'+
+ '<div><label>Título</label><input id="ag-title"></div></div><div class="row"><div><label>Data/hora início</label><input id="ag-when" type="datetime-local"></div><div><label>Fim</label><input id="ag-end" type="datetime-local"></div></div>'+
+ '<div class="row"><div><label>Local/sala</label><input id="ag-venue"></div><div><label>Cidade</label><input id="ag-city"></div></div>'+
+ '<label>Endereço</label><input id="ag-addr"><label>Detalhes (setlist, backline, soundcheck)</label><textarea id="ag-det" style="min-height:70px"></textarea>'+
+ '<div class="row"><div><label>Preço ingresso (show)</label><input id="ag-price"></div><div><label>Link ingressos</label><input id="ag-turl"></div></div>'+
+ (isBE()?'<label><input type="checkbox" id="ag-pub" style="width:auto"> Mostrar no site público</label><br>':'<p class="small">Músicos criam eventos internos; só o Backend publica no site.</p>')+
+ '<button id="ag-add">Adicionar evento</button></div><div class="card"><h2>Eventos</h2>';
+ if(!rows.length)h+='<p class="small">Sem eventos ainda.</p>';
+ rows.forEach(function(r){var d=r.data||{};h+='<div class="item"><b>'+esc(r.title)+'</b> <span class="small">'+esc(d.type||"")+' · '+esc(dstr(r.starts_at))+' '+esc(r.venue||"")+' '+esc(r.city||"")+(r.published?" · <b>no site</b>":" · interno")+'</span>'+
+  (d.details?'<p class="small">'+esc(d.details)+'</p>':"")+
+  (isBE()?'<button class="ghost" data-pub="'+r.id+'" data-v="'+r.published+'">'+(r.published?"Despublicar":"Publicar no site")+'</button> ':"")+
+  '<button class="ghost" data-del="'+r.id+'">Apagar</button></div>'});
+ $("panel").innerHTML=h+"</div>";
+ $("ag-add").onclick=async function(){if(!$("ag-title").value.trim())return msg("Título obrigatório.",false);
+  await rest("agenda",{method:"POST",json:{title:$("ag-title").value.trim(),starts_at:$("ag-when").value||null,venue:$("ag-venue").value,city:$("ag-city").value,
+   published:!!($("ag-pub")&&$("ag-pub").checked),data:{type:$("ag-type").value,end:$("ag-end").value,address:$("ag-addr").value,details:$("ag-det").value,ticket_price:$("ag-price").value,ticket_url:$("ag-turl").value,author:profile.name}}});
+  saved();tabAgenda2()};
+ bind("[data-pub]",async function(b){await rest("agenda?id=eq."+b.dataset.pub,{method:"PATCH",json:{published:b.dataset.v!=="true"}});saved();tabAgenda2()});
+ bind("[data-del]",async function(b){if(confirm("Apagar evento?")){await rest("agenda?id=eq."+b.dataset.del,{method:"DELETE"});tabAgenda2()}});
+}
+
+async function tabTasks2(){
+ var rows=await rest("tasks?select=*&order=done.asc,id.desc");var mem=await members();
+ var h='<div class="card"><h2>Tarefas</h2><label>Tarefa</label><input id="tk-title"><label>Detalhes</label><input id="tk-det">'+
+ '<div class="row"><div><label>Responsável</label><select id="tk-who"><option>Toda a banda</option>'+mem.map(function(m){return '<option>'+esc(m.name)+'</option>'}).join("")+'</select></div>'+
+ '<div><label>Prazo</label><input id="tk-due" type="date"></div><div><label>Prioridade</label><select id="tk-pri"><option>normal</option><option>alta</option><option>baixa</option></select></div></div>'+
+ '<button id="tk-add">Adicionar</button></div><div class="card">';
+ if(!rows.length)h+='<p class="small">Sem tarefas.</p>';
+ rows.forEach(function(r){var d=r.data||{};var late=d.due&&!r.done&&d.due<today();
+  h+='<div class="item"><label><input type="checkbox" style="width:auto" data-done="'+r.id+'" '+(r.done?"checked":"")+'> '+(r.done?"<s>":"")+esc(r.title)+(r.done?"</s>":"")+'</label>'+
+  ' <span class="small">'+esc(r.assignee||"Toda a banda")+(d.priority==="alta"?" · <b>ALTA</b>":"")+(d.due?' · prazo <span style="'+(late?"color:#f87171":"")+'">'+esc(d.due)+'</span>':"")+'</span>'+
+  (d.details?'<p class="small">'+esc(d.details)+'</p>':"")+' <button class="ghost" data-del="'+r.id+'">Apagar</button></div>'});
+ $("panel").innerHTML=h+"</div>";
+ $("tk-add").onclick=async function(){if(!$("tk-title").value.trim())return msg("Tarefa obrigatória.",false);
+  await rest("tasks",{method:"POST",json:{title:$("tk-title").value.trim(),assignee:$("tk-who").value,data:{details:$("tk-det").value,due:$("tk-due").value,priority:$("tk-pri").value,author:profile.name}}});saved();tabTasks2()};
+ bind("[data-done]",async function(b){await rest("tasks?id=eq."+b.dataset.done,{method:"PATCH",json:{done:b.checked}});saved()});
+ bind("[data-del]",async function(b){if(confirm("Apagar tarefa?")){await rest("tasks?id=eq."+b.dataset.del,{method:"DELETE"});tabTasks2()}});
+}
+
+async function tabRep2(){
+ var rows=await rest("repertoire?select=*&order=id.asc");
+ rows.sort(function(a,b){return ((a.data||{}).sort||a.id)-((b.data||{}).sort||b.id)});
+ var h='<div class="card"><h2>Repertório / setlist</h2><div class="row"><div><label>Música</label><input id="rp-title"></div><div><label>Artista original</label><input id="rp-artist"></div></div>'+
+ '<div class="row"><div><label>Tipo</label><select id="rp-kind"><option>original</option><option>cover</option></select></div>'+
+ '<div><label>Estado</label><select id="rp-status"><option>ideia</option><option>a ensaiar</option><option>pronta</option><option>gravada</option></select></div>'+
+ '<div><label>Tom</label><input id="rp-key"></div><div><label>BPM</label><input id="rp-bpm" type="number"></div><div><label>Afinação</label><input id="rp-tune"></div></div>'+
+ '<label>Link referência</label><input id="rp-link"><label>Estrutura</label><input id="rp-struct"><label>Letra</label><textarea id="rp-lyrics" style="min-height:90px"></textarea>'+
+ '<label>Notas internas (nunca públicas)</label><input id="rp-notes">'+
+ (isBE()?'<label><input type="checkbox" id="rp-pub" style="width:auto"> Publicada no site</label><br>':'')+
+ '<button id="rp-add">Adicionar música</button></div><div class="card">';
+ if(!rows.length)h+='<p class="small">Sem músicas ainda.</p>';
+ rows.forEach(function(r,i){var d=r.data||{};
+  h+='<div class="item"><b>'+(i+1)+'. '+esc(r.title)+'</b> <span class="small">'+esc(r.status)+(d.artist?" · "+esc(d.artist):"")+(d.key?" · tom "+esc(d.key):"")+(d.bpm?" · "+esc(d.bpm)+" BPM":"")+(d.published?" · publicada":" · só interna")+'</span>'+
+  (d.structure?'<p class="small">Estrutura: '+esc(d.structure)+'</p>':"")+(r.notes?'<p class="small">Notas: '+esc(r.notes)+'</p>':"")+
+  (d.link?' <a href="'+esc(d.link)+'" target="_blank">Ouvir/referência</a>':"")+
+  '<div class="row" style="margin-top:6px"><button class="ghost" data-up="'+r.id+'">↑ Subir</button><button class="ghost" data-down="'+r.id+'">↓ Descer</button>'+
+  '<label class="small">Anexar arquivo (Reaper/Logic/MP3/VS)<input type="file" data-songfile="'+r.id+'"></label>'+
+  '<button class="ghost" data-files="'+r.id+'">Arquivos</button><button class="ghost" data-del="'+r.id+'">Apagar</button></div><div id="files-'+r.id+'"></div></div>'});
+ $("panel").innerHTML=h+"</div>";
+ $("rp-add").onclick=async function(){if(!$("rp-title").value.trim())return msg("Título obrigatório.",false);
+  await rest("repertoire",{method:"POST",json:{title:$("rp-title").value.trim(),status:$("rp-status").value,notes:$("rp-notes").value,
+   data:{artist:$("rp-artist").value,kind:$("rp-kind").value,key:$("rp-key").value,bpm:$("rp-bpm").value,tuning:$("rp-tune").value,link:$("rp-link").value,structure:$("rp-struct").value,lyrics:$("rp-lyrics").value,published:!!($("rp-pub")&&$("rp-pub").checked),sort:rows.length+1,author:profile.name}}});saved();tabRep2()};
+ async function move(id,dir){var i=rows.findIndex(function(r){return r.id==id}),j=i+dir;if(j<0||j>=rows.length)return;
+  var a=rows[i],b=rows[j];var da=Object.assign({},a.data,{sort:j+1}),db=Object.assign({},b.data,{sort:i+1});
+  await rest("repertoire?id=eq."+a.id,{method:"PATCH",json:{data:da}});await rest("repertoire?id=eq."+b.id,{method:"PATCH",json:{data:db}});tabRep2()}
+ bind("[data-up]",function(b){return move(b.dataset.up,-1)});
+ bind("[data-down]",function(b){return move(b.dataset.down,1)});
+ bind("[data-del]",async function(b){if(confirm("Apagar música?")){await rest("repertoire?id=eq."+b.dataset.del,{method:"DELETE"});tabRep2()}});
+ Array.prototype.forEach.call(document.querySelectorAll("[data-songfile]"),function(inp){inp.onchange=async function(){
+  var f=inp.files[0];if(!f)return;if(f.size>30*1024*1024)return msg("Arquivo acima de 30 MB.",false);
+  var path="repertoire/"+inp.dataset.songfile+"/"+Date.now()+"-"+f.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+  try{await api("/storage/v1/object/davinfac-internal/"+path,{method:"POST",headers:{"Content-Type":f.type||"application/octet-stream"},body:f});saved();msg("Arquivo anexado à música.",true)}catch(e){msg(e.message,false)}}});
+ bind("[data-files]",async function(b){
+  var list=await api("/storage/v1/object/list/davinfac-internal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prefix:"repertoire/"+b.dataset.files,limit:100})});
+  var el=$("files-"+b.dataset.files);
+  el.innerHTML=list.length?list.map(function(f){return '<div class="item"><b>'+esc(f.name)+'</b> <button class="ghost" data-open="'+esc("repertoire/"+b.dataset.files+"/"+f.name)+'">Abrir/baixar</button></div>'}).join(""):'<p class="small">Sem arquivos nesta música.</p>';
+  bind("[data-open]",async function(x){var d=await api("/storage/v1/object/sign/davinfac-internal/"+x.dataset.open.split("/").map(encodeURIComponent).join("/"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({expiresIn:3600})});window.open(SB.url+"/storage/v1"+d.signedURL,"_blank")});
+ });
+}
+
+async function tabMetas(){
+ var goals=await rest("goals?select=*&order=id.desc");var mem=await members();
+ var prog=await rest("goal_progress?select=*");
+ var h='<div class="card"><h2>Metas da banda</h2><label>Meta</label><input id="gl-title"><label>Detalhes</label><input id="gl-desc"><label>Prazo</label><input id="gl-due" type="date"><button id="gl-add">Lançar meta para todos</button></div>';
+ goals.forEach(function(g){
+  var ps=prog.filter(function(p){return p.goal_id===g.id});
+  var avg=ps.length?Math.round(ps.reduce(function(s,p){return s+p.percent},0)/ps.length):0;
+  h+='<div class="card"><b>'+esc(g.title)+'</b> <span class="small">'+esc(g.description||"")+(g.due_date?" · prazo "+esc(g.due_date):"")+' · média '+avg+'%</span>';
+  mem.filter(function(m){return m.active}).forEach(function(m){
+   var p=ps.find(function(x){return x.profile_id===m.id})||{status:"por comecar",percent:0,note:""};
+   var own=m.id===profile.id||isBE();
+   h+='<div class="item"><b>'+esc(m.name)+'</b> <span class="small">'+esc(p.status)+' · '+p.percent+'%'+(p.note?" · "+esc(p.note):"")+'</span>';
+   if(own)h+='<div class="row"><select id="gs-'+g.id+'-'+m.id+'">'+["por comecar","em andamento","travado","feito"].map(function(s){return '<option '+(p.status===s?"selected":"")+'>'+s+'</option>'}).join("")+'</select>'+
+    '<input type="range" min="0" max="100" step="5" value="'+p.percent+'" id="gp-'+g.id+'-'+m.id+'"><input placeholder="Nota" id="gn-'+g.id+'-'+m.id+'" value="'+esc(p.note||"")+'">'+
+    '<button data-prog="'+g.id+':'+m.id+'">Salvar progresso</button></div>';
+   h+='</div>'});
+  if(isBE()||g.author_profile_id===profile.id)h+='<button class="ghost" data-delgoal="'+g.id+'">Apagar meta</button>';
+  h+='</div>'});
+ if(!goals.length)h+='<div class="card"><p class="small">Sem metas ainda.</p></div>';
+ $("panel").innerHTML=h;
+ $("gl-add").onclick=async function(){if(!$("gl-title").value.trim())return msg("Meta obrigatória.",false);
+  var g=await rest("goals",{method:"POST",json:{title:$("gl-title").value.trim(),description:$("gl-desc").value,due_date:$("gl-due").value||null,author_profile_id:profile.id}});
+  for(var i=0;i<mem.length;i++)if(mem[i].active)await rest("goal_progress",{method:"POST",json:{goal_id:g[0].id,profile_id:mem[i].id}});
+  saved();tabMetas()};
+ bind("[data-prog]",async function(b){var a=b.dataset.prog.split(":"),gid=a[0],mid=a[1];
+  var st=$("gs-"+gid+"-"+mid).value,pct=+$("gp-"+gid+"-"+mid).value;
+  if(st==="feito")pct=100;if(st==="por comecar")pct=0;
+  await rest("goal_progress?on_conflict=goal_id,profile_id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=representation"},
+   json:{goal_id:+gid,profile_id:+mid,status:st,percent:pct,note:$("gn-"+gid+"-"+mid).value}});saved();tabMetas()});
+ bind("[data-delgoal]",async function(b){if(confirm("Apagar meta?")){await rest("goals?id=eq."+b.dataset.delgoal,{method:"DELETE"});tabMetas()}});
+}
+
+async function tabRefs(){
+ var rows=await rest("references?select=*&order=created_at.desc");
+ var cats=["letra","visual","video","audio","musical","merch","show","ideias"];
+ var h='<div class="card"><h2>Referências da banda</h2><div class="row"><div><label>Categoria</label><select id="rf-cat">'+cats.map(function(c){return '<option>'+c+'</option>'}).join("")+'</select></div>'+
+ '<div><label>Título</label><input id="rf-title"></div></div><label>Por que serve</label><input id="rf-note"><label>Link</label><input id="rf-url">'+
+ '<button id="rf-add">Adicionar referência</button></div><div class="card">';
+ if(!rows.length)h+='<p class="small">Sem referências ainda.</p>';
+ rows.forEach(function(r){h+='<div class="item"><b>'+esc(r.title)+'</b> <span class="small">'+esc(r.category)+' · '+esc(r.author||"")+' · '+esc(dstr(r.created_at))+'</span>'+
+  (r.note?'<p class="small">'+esc(r.note)+'</p>':"")+(r.url?' <a href="'+esc(r.url)+'" target="_blank">Abrir referência</a>':"")+
+  ((isBE()||r.author_profile_id===profile.id)?' <button class="ghost" data-del="'+r.id+'">Apagar</button>':"")+'</div>'});
+ $("panel").innerHTML=h+"</div>";
+ $("rf-add").onclick=async function(){if(!$("rf-title").value.trim())return msg("Título obrigatório.",false);
+  await rest("references",{method:"POST",json:{title:$("rf-title").value.trim(),category:$("rf-cat").value,note:$("rf-note").value,url:$("rf-url").value,author:profile.name,author_profile_id:profile.id}});saved();tabRefs()};
+ bind("[data-del]",async function(b){if(confirm("Apagar referência?")){await rest("references?id=eq."+b.dataset.del,{method:"DELETE"});tabRefs()}});
+}
+
+async function tabPlanos(){
+ var rows=await rest("notes?select=*&order=updated_at.desc");
+ var h='<div class="card"><h2>Planos e notas da banda</h2><label>Título</label><input id="nt-title"><label>Categoria</label><input id="nt-cat" value="producao">'+
+ '<label>Conteúdo</label><textarea id="nt-body" style="min-height:110px"></textarea><button id="nt-add">Guardar nota</button></div><div class="card">';
+ if(!rows.length)h+='<p class="small">Sem notas ainda. Produção, backdrop, teleprompter — começa aqui.</p>';
+ rows.forEach(function(r){h+='<details class="item"><summary><b>'+esc(r.title)+'</b> <span class="small">'+esc(r.category)+' · '+esc(r.author||"")+' · '+esc(dstr(r.updated_at))+'</span></summary><p>'+esc(r.body)+'</p>'+
+  ((isBE()||r.author_profile_id===profile.id)?'<button class="ghost" data-del="'+r.id+'">Apagar</button>':"")+'</details>'});
+ $("panel").innerHTML=h+"</div>";
+ $("nt-add").onclick=async function(){if(!$("nt-title").value.trim())return msg("Título obrigatório.",false);
+  await rest("notes",{method:"POST",json:{title:$("nt-title").value.trim(),category:$("nt-cat").value||"producao",body:$("nt-body").value,author:profile.name,author_profile_id:profile.id}});saved();tabPlanos()};
+ bind("[data-del]",async function(b){if(confirm("Apagar nota?")){await rest("notes?id=eq."+b.dataset.del,{method:"DELETE"});tabPlanos()}});
+}
+
+async function tabMembros(){
+ var mem=await members();
+ $("panel").innerHTML='<div class="card"><h2>Membros</h2>'+mem.map(function(m){
+  return '<div class="item"><b>'+esc(m.name)+'</b> <span class="small">'+esc(m.role||"")+' · '+(m.profile_type==="backend"?"Backend":"Músico")+' · '+(m.active?(m.linked?"com login":"sem login ainda"):"desativado")+'</span></div>'}).join("")+
+  '<p class="small">Gerir membros, convites e utilizadores: aba Convites e utilizadores (só Backend). Membros públicos do site: Editar site → Membros da banda.</p></div>';
+}
+
+async function sha256(s){var b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));
+ return Array.prototype.map.call(new Uint8Array(b),function(x){return x.toString(16).padStart(2,"0")}).join("")}
+function genCode(){var a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",s="";var r=new Uint8Array(8);crypto.getRandomValues(r);
+ for(var i=0;i<8;i++)s+=a[r[i]%a.length];return "DAV-"+s.slice(0,4)+"-"+s.slice(4)}
+
+async function tabUsers(){
+ var profs=await rest("profiles?select=*&order=id");
+ var reqs=await rest("access_requests?select=*&order=created_at.desc");
+ var invs=await rest("invites?select=*&order=created_at.desc");
+ var h='<div class="card"><h2>Criar convite</h2><p class="small">Gera um link com código para mandares no WhatsApp. O músico cria conta, abre o link e entra logo — sem Muse, sem PIN, sem esperar aprovação. O código só aparece agora; na base fica só o hash.</p>'+
+ '<div class="row"><div><label>Para quem (nome)</label><input id="iv-label"></div><div><label>Email (opcional, trava o convite a esse email)</label><input id="iv-email" type="email"></div></div>'+
+ '<div class="row"><div><label>Papel</label><select id="iv-role"><option value="musician">Músico</option><option value="backend">Backend (editar site)</option></select></div>'+
+ '<div><label>Ligar ao perfil</label><select id="iv-profile"><option value="">Criar perfil novo</option>'+profs.map(function(p){return '<option value="'+p.id+'">'+esc(p.name)+' ('+esc(p.profile_type)+')'+(p.auth_user_id?" — já ligado":"")+'</option>'}).join("")+'</select></div>'+
+ '<div><label>Validade (dias)</label><input id="iv-days" type="number" value="14" min="1" max="365"></div>'+
+ '<div><label>Usos</label><input id="iv-uses" type="number" value="1" min="1" max="50"></div></div>'+
+ '<button id="iv-create">Criar convite</button><div id="iv-out"></div></div>';
+
+ h+='<div class="card"><h2>Convites</h2>';
+ if(!invs.length)h+='<p class="small">Sem convites criados.</p>';
+ invs.forEach(function(v){var st=v.revoked?"revogado":(v.expires_at&&v.expires_at<new Date().toISOString()?"expirado":(v.uses>=v.max_uses?"usado":"ativo"));
+  h+='<div class="item"><b>'+esc(v.label||"Convite")+'</b> <span class="small">'+esc(v.profile_type)+' · '+st+' · usos '+v.uses+'/'+v.max_uses+(v.email?" · "+esc(v.email):"")+(v.expires_at?" · expira "+esc(dstr(v.expires_at)):"")+'</span> '+
+  (v.revoked?'<button class="ghost" data-unrevoke="'+v.id+'">Reativar</button>':'<button class="ghost" data-revoke="'+v.id+'">Revogar</button>')+
+  ' <button class="ghost" data-delinv="'+v.id+'">Apagar</button></div>'});
+ h+='</div><div class="card"><h2>Pedidos de acesso</h2>';
+ var pend=reqs.filter(function(r){return r.status==="pending"});
+ if(!pend.length)h+='<p class="small">Sem pedidos pendentes.</p>';
+ pend.forEach(function(r){h+='<div class="item"><b>'+esc(r.name||"")+'</b> '+esc(r.email)+' · pede '+esc(r.requested_role)+
+  '<div class="row"><select id="link-'+r.id+'"><option value="">Criar perfil novo</option>'+profs.map(function(p){return '<option value="'+p.id+'">'+esc(p.name)+' ('+esc(p.profile_type)+')'+(p.auth_user_id?" — já ligado":"")+'</option>'}).join("")+'</select>'+
+  '<select id="role-'+r.id+'"><option value="musician" '+(r.requested_role==="musician"?"selected":"")+'>Músico</option><option value="backend" '+(r.requested_role==="backend"?"selected":"")+'>Backend</option></select>'+
+  '<button data-approve="'+r.id+'" data-uid="'+r.auth_user_id+'" data-email="'+esc(r.email)+'" data-name="'+esc(r.name||"")+'">Aprovar</button>'+
+  '<button class="ghost" data-reject="'+r.id+'">Recusar</button></div></div>'});
+ var done=reqs.filter(function(r){return r.status!=="pending"});
+ if(done.length)h+='<p class="small">Histórico: '+done.map(function(r){return esc(r.email)+" ("+esc(r.status)+")"}).join(", ")+'</p>';
+ h+='</div><div class="card"><h2>Utilizadores e perfis</h2>'+
+ '<div class="row"><div><label>Novo perfil — nome</label><input id="np-name"></div><div><label>Função</label><input id="np-role"></div>'+
+ '<div><label>Papel</label><select id="np-type"><option value="musician">Músico</option><option value="backend">Backend</option></select></div></div>'+
+ '<button id="np-add">Criar perfil (depois convida e liga)</button>';
+ profs.forEach(function(p){
+  h+='<div class="item"><div class="row"><input id="un-'+p.id+'" value="'+esc(p.name)+'"><input id="ur-'+p.id+'" value="'+esc(p.role||"")+'" placeholder="Função">'+
+  '<select id="ut-'+p.id+'"><option value="musician" '+(p.profile_type==="musician"?"selected":"")+'>Músico</option><option value="backend" '+(p.profile_type==="backend"?"selected":"")+'>Backend</option></select></div>'+
+  '<span class="small">'+(p.auth_user_id?"login: "+esc(p.email||""):"sem login ligado")+' · '+(p.active?"ativo":"<b>desativado</b>")+'</span><div class="row">'+
+  '<button data-saveuser="'+p.id+'">Guardar</button>'+
+  '<button class="ghost" data-active="'+p.id+'" data-v="'+p.active+'">'+(p.active?"Desativar acesso":"Reativar acesso")+'</button>'+
+  (p.auth_user_id?'<button class="ghost" data-unlink="'+p.id+'">Desligar login</button>':"")+
+  '<button class="ghost" data-deluser="'+p.id+'">Apagar perfil</button></div></div>'});
+ $("panel").innerHTML=h+"</div>";
+
+ $("iv-create").onclick=async function(){
+  var code=genCode(),days=Math.max(1,+$("iv-days").value||14);
+  var exp=new Date(Date.now()+days*864e5).toISOString();
+  await rest("invites",{method:"POST",json:{label:$("iv-label").value.trim(),email:$("iv-email").value.trim().toLowerCase(),
+   profile_type:$("iv-role").value,profile_id:$("iv-profile").value?+$("iv-profile").value:null,
+   code_hash:await sha256(code),max_uses:Math.max(1,+$("iv-uses").value||1),expires_at:exp,created_by:session.user.id}});
+  var link=location.origin+location.pathname+"?invite="+code;
+  var txt="Malta, backend da DAVINFAC (agenda, tarefas, repertório, ficheiros): "+link+"\n1) Abre o link\n2) Cria conta com o teu email e palavra-passe\n3) Carrega em 'Usar convite e entrar'\nCódigo: "+code+" (válido "+days+" dias). Não precisa de Muse nem PIN.";
+  $("iv-out").innerHTML='<div class="itemcard"><b>Convite criado — copia agora, o código não volta a aparecer:</b><textarea id="iv-txt" readonly style="min-height:110px;font-family:inherit">'+esc(txt)+'</textarea><button id="iv-copy">Copiar para WhatsApp</button></div>';
+  $("iv-copy").onclick=function(){navigator.clipboard.writeText($("iv-txt").value).then(function(){msg("Convite copiado.",true)})};
+  saved();
+ };
+ bind("[data-revoke]",async function(b){await rest("invites?id=eq."+b.dataset.revoke,{method:"PATCH",json:{revoked:true}});tabUsers()});
+ bind("[data-unrevoke]",async function(b){await rest("invites?id=eq."+b.dataset.unrevoke,{method:"PATCH",json:{revoked:false}});tabUsers()});
+ bind("[data-delinv]",async function(b){if(confirm("Apagar convite?")){await rest("invites?id=eq."+b.dataset.delinv,{method:"DELETE"});tabUsers()}});
+ bind("[data-approve]",async function(b){
+  var pid=$("link-"+b.dataset.approve).value,role=$("role-"+b.dataset.approve).value;
+  if(pid)await rest("profiles?id=eq."+pid,{method:"PATCH",json:{auth_user_id:b.dataset.uid,email:b.dataset.email,profile_type:role,is_admin:role==="backend",active:true}});
+  else await rest("profiles",{method:"POST",json:{name:b.dataset.name||b.dataset.email.split("@")[0],role:role==="backend"?"Backend":"Musico",profile_type:role,is_admin:role==="backend",auth_user_id:b.dataset.uid,email:b.dataset.email,active:true}});
+  await rest("access_requests?id=eq."+b.dataset.approve,{method:"PATCH",json:{status:"approved"}});saved();tabUsers()});
+ bind("[data-reject]",async function(b){await rest("access_requests?id=eq."+b.dataset.reject,{method:"PATCH",json:{status:"rejected"}});tabUsers()});
+ $("np-add").onclick=async function(){if(!$("np-name").value.trim())return msg("Nome obrigatório.",false);
+  await rest("profiles",{method:"POST",json:{name:$("np-name").value.trim(),role:$("np-role").value,profile_type:$("np-type").value,is_admin:$("np-type").value==="backend",active:true}});saved();tabUsers()};
+ bind("[data-saveuser]",async function(b){var id=b.dataset.saveuser,type=$("ut-"+id).value;
+  await rest("profiles?id=eq."+id,{method:"PATCH",json:{name:$("un-"+id).value,role:$("ur-"+id).value,profile_type:type,is_admin:type==="backend"}});saved();tabUsers()});
+ bind("[data-active]",async function(b){await rest("profiles?id=eq."+b.dataset.active,{method:"PATCH",json:{active:b.dataset.v!=="true"}});saved();tabUsers()});
+ bind("[data-unlink]",async function(b){if(confirm("Desligar login deste perfil? A conta continua a existir, sem acesso.")){await rest("profiles?id=eq."+b.dataset.unlink,{method:"PATCH",json:{auth_user_id:null,email:null}});tabUsers()}});
+ bind("[data-deluser]",async function(b){if(confirm("Apagar perfil? Histórico ligado pode perder autoria.")){await rest("profiles?id=eq."+b.dataset.deluser,{method:"DELETE"});tabUsers()}});
+}
+
+function tabAjuda(){
+ $("panel").innerHTML='<div class="card"><h2>Como usar — sem Muse</h2>'+
+ '<p><b>Músicos:</b> Painel, Metas, Referências, Agenda, Tarefas, Repertório, Planos e Ficheiros internos. Criam eventos/tarefas/músicas internos; não editam o site nem veem booking.</p>'+
+ '<p><b>Backend (Daan):</b> Editar site, Fotos, Booking e Convites e utilizadores. Só o Backend publica no site (evento, foto, texto).</p>'+
+ '<p><b>Convidar um músico:</b> Convites e utilizadores → Criar convite → Copiar para WhatsApp → manda o link. Ele cria conta e entra logo. Revoga quando quiseres.</p>'+
+ '<p><b>Sem convite:</b> a pessoa cria conta, pede acesso, e aprovas em Pedidos de acesso ligando ao perfil certo.</p>'+
+ '<p><b>Desativar:</b> corta o acesso sem apagar perfil nem histórico. Nunca ficas sem Backend ativo — o sistema recusa.</p>'+
+ '<p><b>Publicar:</b> guardar aqui reflete no site público ao recarregar. Sem republicar, sem créditos Muse.</p></div>';
+}
+if(profile)buildTabs();
+inviteCard();
+})();
+
 </script></body></html>
