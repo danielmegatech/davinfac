@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DAVINFAC — Backend</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#0b0b0f;color:#eee}
+header{padding:16px 20px;background:#15151d;display:flex;gap:12px;align-items:center;flex-wrap:wrap}h1{font-size:20px;margin:0}
+main{max-width:1000px;margin:auto;padding:16px}button{background:#e11d48;color:#fff;border:0;padding:10px 14px;border-radius:8px;cursor:pointer}
+button.ghost{background:#262633}button:disabled{opacity:.5}input,textarea,select{width:100%;padding:10px;margin:6px 0 12px;background:#171722;color:#eee;border:1px solid #333;border-radius:8px}
+textarea{min-height:220px;font-family:ui-monospace,monospace;font-size:13px}.card{background:#15151d;border:1px solid #262633;border-radius:12px;padding:16px;margin:14px 0}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.tabs button{background:#262633}.tabs button.on{background:#e11d48}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}.small{font-size:13px;color:#aaa}.ok{color:#4ade80}.err{color:#f87171}
+img.thumb{width:110px;height:80px;object-fit:cover;border-radius:8px}.item{border-top:1px solid #262633;padding:10px 0}
+label{font-size:13px;color:#bbb}a{color:#fb7185}
+</style></head><body>
+<header><h1>DAVINFAC — Backend</h1><span id="who" class="small"></span><span style="flex:1"></span>
+<a href="./">Ver site público</a><button id="logout" class="ghost" hidden>Sair</button></header>
+<main>
+<section id="auth" class="card">
+<h2>Entrar</h2>
+<label>Email</label><input id="email" type="email" autocomplete="email">
+<label>Palavra-passe</label><input id="password" type="password" autocomplete="current-password">
+<div class="row"><button id="login">Entrar</button><button id="signup" class="ghost">Criar conta</button></div>
+<p class="small">Músicos: cria conta com o teu email, entra e pede acesso. O Backend aprova e liga o teu perfil. Sem aprovação, não vês agenda/tarefas nem editas o site.</p>
+<p id="authmsg"></p>
+</section>
+
+<section id="app" hidden>
+<div id="noprofile" class="card" hidden>
+<h2>Pedir acesso</h2><label>O teu nome</label><input id="reqname">
+<label>Perfil pedido</label><select id="reqrole"><option value="musician">Músico</option><option value="backend">Backend (editar site)</option></select>
+<button id="request">Enviar pedido</button><p id="reqmsg"></p>
+</div>
+<nav class="tabs" id="tabs"></nav>
+<div id="panel"></div>
+<p id="msg"></p>
+</section>
+</main>
+<script>
+var SB={url:"https://xdjwpdunahkbtjnnntog.supabase.co",key:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhkandwZHVuYWhrYnRqbm5udG9nIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgwNjQxMjksImV4cCI6MjExMzY0MDEyOX0.P7AXMp2zf6ZfQGum709QFlt4u2S_ePGy9fufpXDd6Ac",schema:"davinfac_bd",bucket:"davinfac-media",title:"DAVINFAC"};
+var session=JSON.parse(sessionStorage.getItem("sb-session-"+SB.schema)||"null"),profile=null;
+function $(id){return document.getElementById(id)}
+function msg(t,ok){var m=$("msg");m.textContent=t;m.className=ok?"ok":"err"}
+function headers(extra){var o={apikey:SB.key,Authorization:"Bearer "+(session?session.access_token:SB.key),"Accept-Profile":SB.schema,"Content-Profile":SB.schema};for(var k in extra)o[k]=extra[k];return o}
+async function api(path,opt){opt=opt||{};var r=await fetch(SB.url+path,{method:opt.method||"GET",headers:headers(opt.headers||{}),body:opt.body});
+ var txt=await r.text(),data=null;try{data=txt?JSON.parse(txt):null}catch(e){data=txt}
+ if(!r.ok)throw new Error((data&&(data.message||data.msg||data.error_description))||("HTTP "+r.status));
+ return data}
+function rest(table,opt){opt=opt||{};if(opt.json!==undefined){opt.body=JSON.stringify(opt.json);opt.headers=Object.assign({"Content-Type":"application/json",Prefer:"return=representation"},opt.headers||{})}
+ return api("/rest/v1/"+table,opt)}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+
+$("login").onclick=async function(){try{var d=await api("/auth/v1/token?grant_type=password",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:$("email").value.trim(),password:$("password").value})});
+ session=d;sessionStorage.setItem("sb-session-"+SB.schema,JSON.stringify(d));await boot()}catch(e){$("authmsg").textContent=e.message;$("authmsg").className="err"}};
+$("signup").onclick=async function(){try{var d=await api("/auth/v1/signup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:$("email").value.trim(),password:$("password").value})});
+ if(d.access_token){session=d;sessionStorage.setItem("sb-session-"+SB.schema,JSON.stringify(d));await boot()}
+ else{$("authmsg").textContent="Conta criada. Confirma o email (se pedido) e entra.";$("authmsg").className="ok"}}catch(e){$("authmsg").textContent=e.message;$("authmsg").className="err"}};
+$("logout").onclick=function(){session=null;profile=null;sessionStorage.removeItem("sb-session-"+SB.schema);location.reload()};
+
+async function boot(){
+ if(!session)return;
+ var user=await api("/auth/v1/user");
+ session.user=user;
+ $("auth").hidden=true;$("app").hidden=false;$("logout").hidden=false;
+ var rows=await rest("profiles?auth_user_id=eq."+user.id+"&select=*");
+ profile=rows[0]||null;
+ $("who").textContent=user.email+(profile?" · "+profile.name+" ("+(profile.profile_type==="backend"?"Backend":"Músico")+")":" · sem perfil aprovado");
+ $("noprofile").hidden=!!profile;
+ buildTabs();
+}
+$("request").onclick=async function(){try{
+ await rest("access_requests",{method:"POST",json:{auth_user_id:session.user.id,email:session.user.email,name:$("reqname").value.trim(),requested_role:$("reqrole").value,status:"pending"}});
+ $("reqmsg").textContent="Pedido enviado. Aguarda aprovação do Backend.";$("reqmsg").className="ok";
+}catch(e){$("reqmsg").textContent=e.message;$("reqmsg").className="err"}};
+
+var TABS=[];
+function buildTabs(){
+ TABS=[];
+ if(profile&&profile.profile_type==="backend"){TABS.push(["site","Editar site"],["fotos","Fotos"],["booking","Booking"],["perfis","Perfis e acessos"])}
+ if(profile){TABS.push(["agenda","Agenda"],["tarefas","Tarefas"],["repertorio","Repertório"])}
+ var nav=$("tabs");nav.innerHTML="";
+ TABS.forEach(function(t,i){var b=document.createElement("button");b.textContent=t[1];b.onclick=function(){show(t[0],b)};nav.appendChild(b);if(i===0)show(t[0],b)});
+ if(!TABS.length)$("panel").innerHTML="";
+}
+function show(tab,btn){Array.prototype.forEach.call($("tabs").children,function(b){b.classList.remove("on")});if(btn)btn.classList.add("on");
+ ({site:tabSite,fotos:tabFotos,booking:tabBooking,perfis:tabPerfis,agenda:tabAgenda,tarefas:tabTasks,repertorio:tabRep}[tab])()
+ .catch(function(e){msg(e.message,false)})}
+
+/* ---- Editar site (Backend) ---- */
+async function tabSite(){
+ var rows=await rest("site_content?select=key,data,published,updated_at&order=key");
+ var h='<div class="card"><h2>Conteúdo do site</h2><p class="small">Guardar escreve no Supabase e o site público lê de lá ao recarregar. Sem republicar.</p>';
+ rows.forEach(function(r,i){h+='<div class="item"><b>'+esc(r.key)+'</b> <span class="small">'+esc(r.updated_at||"")+'</span>'+
+  '<textarea id="content-'+i+'">'+esc(JSON.stringify(r.data,null,2))+'</textarea>'+
+  '<label><input type="checkbox" id="pub-'+i+'" style="width:auto" '+(r.published?"checked":"")+'> Publicado</label> '+
+  '<button data-save="'+i+'" data-key="'+esc(r.key)+'">Guardar</button> <span id="saved-'+i+'" class="small"></span></div>'});
+ $("panel").innerHTML=h+"</div>";
+ Array.prototype.forEach.call(document.querySelectorAll("[data-save]"),function(b){b.onclick=async function(){
+  var i=b.dataset.save;try{var data=JSON.parse($("content-"+i).value);
+   await rest("site_content?key=eq."+encodeURIComponent(b.dataset.key),{method:"PATCH",json:{data:data,published:$("pub-"+i).checked}});
+   $("saved-"+i).textContent="Salvo ✓ "+new Date().toLocaleTimeString();$("saved-"+i).className="ok";msg("Guardado no Supabase. Recarrega o site público para ver.",true);
+  }catch(e){$("saved-"+i).textContent="Não salvou: "+e.message;$("saved-"+i).className="err"}}});
+}
+/* ---- Fotos (Backend) ---- */
+async function tabFotos(){
+ var rows=await rest("media?select=*&order=sort_order");
+ var h='<div class="card"><h2>Fotos</h2><input type="file" id="file" accept="image/*"><label>Legenda</label><input id="caption"><button id="upload">Enviar foto</button></div><div class="card">';
+ rows.forEach(function(r){h+='<div class="item row">'+(r.public_url?'<img class="thumb" src="'+esc(r.public_url)+'">':"")+
+  '<div><b>'+esc(r.asset_key||r.id)+'</b><br><span class="small">'+esc(r.caption||"")+' · '+(r.published?"publicada":"oculta")+'</span></div>'+
+  '<button class="ghost" data-toggle="'+r.id+'" data-pub="'+r.published+'">'+(r.published?"Ocultar":"Publicar")+'</button>'+
+  '<button class="ghost" data-del="'+r.id+'">Apagar registo</button></div>'});
+ $("panel").innerHTML=h+"</div>";
+ $("upload").onclick=async function(){var f=$("file").files[0];if(!f)return msg("Escolhe uma foto.",false);
+  var path=Date.now()+"-"+f.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+  try{await api("/storage/v1/object/"+SB.bucket+"/"+path,{method:"POST",headers:{"Content-Type":f.type||"application/octet-stream"},body:f});
+   var url=SB.url+"/storage/v1/object/public/"+SB.bucket+"/"+path;
+   await rest("media",{method:"POST",json:{asset_key:path,caption:$("caption").value,storage_path:path,public_url:url,published:true,sort_order:rows.length+1}});
+   msg("Foto enviada e publicada.",true);tabFotos()}catch(e){msg(e.message,false)}};
+ bind("[data-toggle]",async function(b){await rest("media?id=eq."+b.dataset.toggle,{method:"PATCH",json:{published:b.dataset.pub!=="true"}});tabFotos()});
+ bind("[data-del]",async function(b){if(confirm("Apagar registo da foto?")){await rest("media?id=eq."+b.dataset.del,{method:"DELETE"});tabFotos()}});
+}
+function bind(sel,fn){Array.prototype.forEach.call(document.querySelectorAll(sel),function(b){b.onclick=function(){fn(b).catch(function(e){msg(e.message,false)})}})}
+/* ---- Agenda / Tarefas / Repertório (músicos + Backend) ---- */
+async function tabAgenda(){
+ var rows=await rest("agenda?select=*&order=starts_at.asc.nullslast");
+ var h='<div class="card"><h2>Agenda da banda</h2><label>Título</label><input id="ag-title"><label>Data/hora</label><input id="ag-when" type="datetime-local">'+
+ '<div class="row"><div><label>Local</label><input id="ag-venue"></div><div><label>Cidade</label><input id="ag-city"></div></div>'+
+ (profile.profile_type==="backend"?'<label><input type="checkbox" id="ag-pub" style="width:auto"> Publicar no site</label><br>':'<p class="small">Músicos criam eventos internos; só o Backend publica no site.</p>')+
+ '<button id="ag-add">Adicionar</button></div><div class="card">';
+ rows.forEach(function(r){h+='<div class="item"><b>'+esc(r.title)+'</b> <span class="small">'+esc(r.starts_at||"")+' '+esc(r.venue||"")+' '+esc(r.city||"")+(r.published?" · no site":" · interno")+'</span> <button class="ghost" data-del="'+r.id+'">Apagar</button></div>'});
+ $("panel").innerHTML=h+"</div>";
+ $("ag-add").onclick=async function(){try{await rest("agenda",{method:"POST",json:{title:$("ag-title").value,starts_at:$("ag-when").value||null,venue:$("ag-venue").value,city:$("ag-city").value,published:!!($("ag-pub")&&$("ag-pub").checked)}});msg("Evento guardado.",true);tabAgenda()}catch(e){msg(e.message,false)}};
+ bind("[data-del]",async function(b){await rest("agenda?id=eq."+b.dataset.del,{method:"DELETE"});tabAgenda()});
+}
+async function tabTasks(){
+ var rows=await rest("tasks?select=*&order=id.desc");
+ var h='<div class="card"><h2>Tarefas</h2><div class="row"><input id="tk-title" placeholder="Nova tarefa"><input id="tk-who" placeholder="Responsável"></div><button id="tk-add">Adicionar</button></div><div class="card">';
+ rows.forEach(function(r){h+='<div class="item"><label><input type="checkbox" style="width:auto" data-done="'+r.id+'" '+(r.done?"checked":"")+'> '+esc(r.title)+'</label> <span class="small">'+esc(r.assignee||"")+'</span> <button class="ghost" data-del="'+r.id+'">Apagar</button></div>'});
+ $("panel").innerHTML=h+"</div>";
+ $("tk-add").onclick=async function(){await rest("tasks",{method:"POST",json:{title:$("tk-title").value,assignee:$("tk-who").value}});tabTasks()};
+ bind("[data-done]",async function(b){await rest("tasks?id=eq."+b.dataset.done,{method:"PATCH",json:{done:b.checked}})});
+ bind("[data-del]",async function(b){await rest("tasks?id=eq."+b.dataset.del,{method:"DELETE"});tabTasks()});
+}
+async function tabRep(){
+ var rows=await rest("repertoire?select=*&order=title");
+ var h='<div class="card"><h2>Repertório interno</h2><div class="row"><input id="rp-title" placeholder="Música"><select id="rp-status"><option>a aprender</option><option>em ensaio</option><option>pronta</option><option>arquivada</option></select></div><label>Notas</label><input id="rp-notes"><button id="rp-add">Adicionar</button></div><div class="card">';
+ rows.forEach(function(r){h+='<div class="item"><b>'+esc(r.title)+'</b> <span class="small">'+esc(r.status)+' '+esc(r.notes||"")+'</span> <button class="ghost" data-del="'+r.id+'">Apagar</button></div>'});
+ $("panel").innerHTML=h+"</div>";
+ $("rp-add").onclick=async function(){await rest("repertoire",{method:"POST",json:{title:$("rp-title").value,status:$("rp-status").value,notes:$("rp-notes").value}});tabRep()};
+ bind("[data-del]",async function(b){await rest("repertoire?id=eq."+b.dataset.del,{method:"DELETE"});tabRep()});
+}
+/* ---- Booking + Perfis (Backend) ---- */
+async function tabBooking(){
+ var rows=await rest("booking_messages?select=*&order=created_at.desc");
+ var h='<div class="card"><h2>Booking</h2>';
+ if(!rows.length)h+='<p class="small">Sem mensagens.</p>';
+ rows.forEach(function(r){h+='<div class="item"><b>'+esc(r.name||"")+'</b> '+esc(r.email||"")+' <span class="small">'+esc(r.created_at||"")+' · '+esc(r.status)+'</span><p>'+esc(r.message||"")+'</p>'+
+ '<button class="ghost" data-read="'+r.id+'">Marcar lida</button> <button class="ghost" data-del="'+r.id+'">Apagar</button></div>'});
+ $("panel").innerHTML=h+"</div>";
+ bind("[data-read]",async function(b){await rest("booking_messages?id=eq."+b.dataset.read,{method:"PATCH",json:{status:"read"}});tabBooking()});
+ bind("[data-del]",async function(b){await rest("booking_messages?id=eq."+b.dataset.del,{method:"DELETE"});tabBooking()});
+}
+async function tabPerfis(){
+ var profs=await rest("profiles?select=*&order=id");
+ var reqs=await rest("access_requests?select=*&order=created_at.desc");
+ var h='<div class="card"><h2>Pedidos de acesso</h2>';
+ var pend=reqs.filter(function(r){return r.status==="pending"});
+ if(!pend.length)h+='<p class="small">Sem pedidos pendentes.</p>';
+ pend.forEach(function(r){h+='<div class="item"><b>'+esc(r.name||"")+'</b> '+esc(r.email)+' · pede '+esc(r.requested_role)+
+  '<div class="row"><select id="link-'+r.id+'">'+profs.map(function(p){return '<option value="'+p.id+'">'+esc(p.name)+' ('+esc(p.profile_type)+')'+(p.auth_user_id?" — já ligado":"")+'</option>'}).join("")+'</select>'+
+  '<button data-approve="'+r.id+'" data-uid="'+r.auth_user_id+'" data-email="'+esc(r.email)+'">Aprovar e ligar</button>'+
+  '<button class="ghost" data-reject="'+r.id+'">Recusar</button></div></div>'});
+ h+='</div><div class="card"><h2>Perfis</h2>';
+ profs.forEach(function(p){h+='<div class="item"><b>'+esc(p.name)+'</b> <span class="small">'+esc(p.role||"")+' · '+esc(p.profile_type)+' · '+(p.auth_user_id?"ligado: "+esc(p.email||""):"sem login ligado")+'</span></div>'});
+ $("panel").innerHTML=h+"</div>";
+ bind("[data-approve]",async function(b){var pid=$("link-"+b.dataset.approve).value;
+  await rest("profiles?id=eq."+pid,{method:"PATCH",json:{auth_user_id:b.dataset.uid,email:b.dataset.email}});
+  await rest("access_requests?id=eq."+b.dataset.approve,{method:"PATCH",json:{status:"approved"}});
+  msg("Acesso aprovado e perfil ligado.",true);tabPerfis()});
+ bind("[data-reject]",async function(b){await rest("access_requests?id=eq."+b.dataset.reject,{method:"PATCH",json:{status:"rejected"}});tabPerfis()});
+}
+boot().catch(function(e){session=null;$("auth").hidden=false;$("app").hidden=true});
+</script></body></html>
