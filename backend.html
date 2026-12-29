@@ -62,18 +62,11 @@ details.email-fallback summary{cursor:pointer;color:var(--pin-muted);font-size:1
 <main>
 <!-- pin-copy:start --><section id="pin-auth" class="card">
 <h2>Login músicos</h2>
-<p class="small">Escolhe o teu perfil e mete o teu PIN (4 a 12 caracteres). Sem Muse, sem email.</p>
+<p class="small">Seleciona o teu perfil, digita o teu PIN (4 a 8 dígitos) e toca <b>Entrar</b>. O PIN é o mesmo do espaço DAVINFAC — sem email, sem cadastro.</p>
 <div id="pin-grid" class="pin-grid"><p class="small">A carregar perfis…</p></div>
 <p id="pin-msg"></p>
 </section>
-<!-- pin-copy:end --><details id="auth" class="card email-fallback" hidden><summary>Recuperação Backend</summary>
-<p class="small">Só para o Backend definir os PINs pela primeira vez. Depois de o PIN do Backend estar definido, isto desaparece e o login é só perfil + PIN.</p>
-<label>Email</label><input id="email" type="email" autocomplete="email">
-<label>Palavra-passe</label><input id="password" type="password" autocomplete="current-password">
-<div class="row"><button id="login">Entrar</button></div>
-<p class="small"><a href="#" id="reset">Esqueci a palavra-passe</a> · Sem aprovação, não vês agenda/tarefas nem editas o site.</p>
-<div id="newpw" hidden><h3>Definir nova palavra-passe</h3><label>Nova palavra-passe</label><input id="password2" type="password" autocomplete="new-password"><button id="setpw">Guardar palavra-passe</button></div><p id="authmsg"></p>
-</details>
+<!-- pin-copy:end -->
 
 <section id="app" hidden>
 <div id="noprofile" class="card" hidden>
@@ -100,20 +93,13 @@ function rest(table,opt){opt=opt||{};if(opt.json!==undefined){opt.body=JSON.stri
  return api("/rest/v1/"+table,opt)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 
-$("login").onclick=async function(){try{var d=await api("/auth/v1/token?grant_type=password",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:$("email").value.trim(),password:$("password").value})});
- session=d;sessionStorage.setItem("sb-session-"+SB.schema,JSON.stringify(d));await boot()}catch(e){$("authmsg").textContent=e.message;$("authmsg").className="err"}};
-$("reset").onclick=async function(ev){ev.preventDefault();var em=$("email").value.trim();if(!em){$("authmsg").textContent="Escreve o email primeiro.";$("authmsg").className="err";return}
- try{await api("/auth/v1/recover",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:em,redirect_to:location.origin+location.pathname})});
- $("authmsg").textContent="Se a conta existir, chegou um email para repor a palavra-passe.";$("authmsg").className="ok"}catch(e){$("authmsg").textContent=e.message;$("authmsg").className="err"}};
 $("logout").onclick=function(){session=null;profile=null;sessionStorage.removeItem("sb-session-"+SB.schema);location.reload()};
 
-(function(){var h=new URLSearchParams(location.hash.slice(1));if(h.get("access_token")){session={access_token:h.get("access_token"),refresh_token:h.get("refresh_token")};sessionStorage.setItem("sb-session-"+SB.schema,JSON.stringify(session));history.replaceState(null,"",location.pathname);if(h.get("type")==="recovery"){$("newpw").hidden=false;$("authmsg").textContent="Link aceite. Define a tua palavra-passe abaixo.";$("authmsg").className="ok"}}})();
-$("setpw").onclick=async function(){try{await api("/auth/v1/user",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("password2").value})});$("authmsg").textContent="Palavra-passe guardada. A entrar...";$("authmsg").className="ok";await boot()}catch(e){$("authmsg").textContent=e.message;$("authmsg").className="err"}};
 async function boot(){
  if(!session)return;
  var user=await api("/auth/v1/user");
  session.user=user;
- $("auth").hidden=true;$("app").hidden=false;$("logout").hidden=false;
+ $("app").hidden=false;$("logout").hidden=false;
  var rows=await rest("profiles?auth_user_id=eq."+user.id+"&select=*");
  profile=rows[0]||null;
  $("who").textContent=user.email+(profile?" · "+profile.name+" ("+(profile.profile_type==="backend"?"Backend":"Músico")+")":" · sem perfil aprovado");
@@ -277,7 +263,7 @@ async function tabBooking(){
 async function tabPerfis(){
  var profs=await rest("profiles?select=*&order=id");
  var reqs=await rest("access_requests?select=*&order=created_at.desc");
- var invite="Malta, o backend da banda é aqui: "+location.href.split('#')[0]+"\n1) Cria conta com o teu email\n2) Entra e pede acesso Músico\n3) Eu aprovo e ficas com agenda, tarefas, repertório e ficheiros internos.\nNão precisa de Muse.";
+ var invite="Malta, o backend da banda é aqui: "+location.href.split('#')[0]+"\nSeleciona o teu perfil, digita o teu PIN (o mesmo do espaço DAVINFAC) e toca Entrar. Sem email, sem cadastro.";
  var h='<div class="card"><h2>Convidar músicos</h2><textarea id="invite" readonly style="min-height:110px;font-family:inherit">'+esc(invite)+'</textarea><button id="copyinvite">Copiar convite (WhatsApp)</button></div><div class="card"><h2>Pedidos de acesso</h2>';
  var pend=reqs.filter(function(r){return r.status==="pending"});
  if(!pend.length)h+='<p class="small">Sem pedidos pendentes.</p>';
@@ -296,51 +282,7 @@ async function tabPerfis(){
  bind("[data-reject]",async function(b){await rest("access_requests?id=eq."+b.dataset.reject,{method:"PATCH",json:{status:"rejected"}});tabPerfis()});
 }
 
-/* auth-fix v2 (24 dez): erros pt-BR, redirect_to na query, validacao, hash de erro */
-(function(){
-var SKEY=SB.schema==="suporte_it_bd"?"sb-session-suporte":"sb-session-"+SB.schema;
-function amsg(t,ok){var m=$("authmsg");m.textContent=t;m.className=ok?"ok":"err"}
-function pt(e){var s=String(e&&e.message||e);
- if(/invalid login credentials/i.test(s))return "Email ou palavra-passe errados. Se ainda nao definiste palavra-passe, usa 'Esqueci a palavra-passe'.";
- if(/email not confirmed/i.test(s))return "Email ainda nao confirmado. Usa 'Esqueci a palavra-passe' para definir uma nova.";
- if(/already registered|user already/i.test(s))return "Esta conta ja existe. Entra com a palavra-passe ou usa 'Esqueci a palavra-passe'.";
- if(/rate limit|too many/i.test(s))return "Muitos emails pedidos. Espera uns minutos e tenta outra vez (o Supabase limita emails por hora).";
- if(/password.*(short|least|6)/i.test(s))return "Palavra-passe demasiado curta: minimo 6 caracteres.";
- if(/invalid email|unable to validate email/i.test(s))return "Email invalido. Confirma o endereco.";
- if(/expired|otp_expired/i.test(s))return "Link expirado ou ja usado. Pede um novo em 'Esqueci a palavra-passe'.";
- if(/failed to fetch|network/i.test(s))return "Sem ligacao ao Supabase. Confirma a internet e tenta outra vez.";
- return "Erro: "+s}
-function creds(){var em=$("email").value.trim().toLowerCase(),pw=$("password").value;
- if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))throw new Error("Escreve um email valido.");
- if(pw.length<6)throw new Error("Palavra-passe: minimo 6 caracteres.");
- return{email:em,password:pw}}
-function busy(b){["login","reset","setpw"].forEach(function(id){if($(id))$(id).disabled=b})}
-var here=location.origin+location.pathname;
-$("login").onclick=async function(){busy(true);try{var c=creds();
- session=await api("/auth/v1/token?grant_type=password",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(c)});
- sessionStorage.setItem(SKEY,JSON.stringify(session));amsg("A entrar...",true);await boot()}
- catch(e){amsg(pt(e))}finally{busy(false)}};
-$("reset").onclick=async function(ev){ev.preventDefault();busy(true);try{
- var em=$("email").value.trim().toLowerCase();
- if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))throw new Error("Escreve primeiro o email da conta.");
- await api("/auth/v1/recover?redirect_to="+encodeURIComponent(here),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:em})});
- amsg("Email enviado para "+em+" (ve tambem spam). Abre o link mais recente e define a palavra-passe. Nao peças outro entretanto.",true)}
- catch(e){amsg(pt(e))}finally{busy(false)}};
-$("setpw").onclick=async function(){busy(true);try{var pw=$("password2").value;
- if(pw.length<6)throw new Error("Palavra-passe: minimo 6 caracteres.");
- if(!session)throw new Error("Link expirado ou ja usado. Pede um novo em 'Esqueci a palavra-passe'.");
- await api("/auth/v1/user",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:pw})});
- amsg("Palavra-passe guardada. A entrar...",true);$("newpw").hidden=true;await boot()}
- catch(e){amsg(pt(e))}finally{busy(false)}};
-var h=new URLSearchParams(location.hash.slice(1));
-if(h.get("error")||h.get("error_code")){amsg(pt(new Error(h.get("error_description")||h.get("error_code")||h.get("error"))));history.replaceState(null,"",location.pathname)}
-if(h.get("type")==="recovery"&&h.get("access_token")){$("newpw").hidden=false;amsg("Link aceite. Define a tua palavra-passe abaixo.",true)}
-var hint=document.createElement("p");hint.className="small";
-hint.textContent="Login só por PIN. PIN por definir? Pede ao Backend.";
-$("auth").appendChild(hint);
-})();
-
-boot().catch(function(e){session=null;$("auth").hidden=false;$("app").hidden=true});
+boot().catch(function(e){session=null;$("app").hidden=true;var pa=$("pin-auth");if(pa)pa.hidden=false});
 </script><script>
 /* backoffice v3 DAVINFAC (24 dez): paridade espaço Muse + convites/utilizadores */
 (function(){
@@ -793,7 +735,7 @@ async function tabUsers(){
    profile_type:$("iv-role").value,profile_id:$("iv-profile").value?+$("iv-profile").value:null,
    code_hash:await sha256(code),max_uses:Math.max(1,+$("iv-uses").value||1),expires_at:exp,created_by:session.user.id}});
   var link=location.origin+location.pathname+"?invite="+code;
-  var txt="Malta, backend da DAVINFAC (agenda, tarefas, repertório, ficheiros): "+link+"\n1) Abre o link\n2) Cria conta com o teu email e palavra-passe\n3) Carrega em 'Usar convite e entrar'\nCódigo: "+code+" (válido "+days+" dias). Não precisa de Muse.";
+  var txt="Malta, backend da DAVINFAC (agenda, tarefas, repertório, ficheiros): "+link+"\nSeleciona o teu perfil, digita o teu PIN (o mesmo do espaço DAVINFAC) e toca Entrar. Sem email, sem cadastro.";
   $("iv-out").innerHTML='<div class="itemcard"><b>Convite criado — copia agora, o código não volta a aparecer:</b><textarea id="iv-txt" readonly style="min-height:110px;font-family:inherit">'+esc(txt)+'</textarea><button id="iv-copy">Copiar para WhatsApp</button></div>';
   $("iv-copy").onclick=function(){navigator.clipboard.writeText($("iv-txt").value).then(function(){msg("Convite copiado.",true)})};
   saved();
@@ -862,7 +804,7 @@ function asList(data){
  if(data)return data.profiles||data.users||data.data||data.items||[];
  return [];
 }
-function validPin(pin){return typeof pin==="string"&&pin.length>=4&&pin.length<=12}
+function validPin(pin){return typeof pin==="string"&&/^[0-9]{4,8}$/.test(pin)}
 
 /* ---- sessão JWT em localStorage ---- */
 function storeSession(sess,prof,user){
@@ -907,9 +849,9 @@ async function loadProfiles(){
     '<div class="pin-name">'+esc(p.name||"")+'</div>'+
     '<div class="pin-role">'+esc(admin?"Backend — editar o site":(p.role||"Músico"))+'</div>'+
     (hasPin
-      ? '<input type="password" autocomplete="one-time-code" minlength="4" maxlength="12" placeholder="PIN" aria-label="PIN de '+esc(p.name||"")+'">'+
+      ? '<input type="password" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]*" minlength="4" maxlength="8" placeholder="PIN" aria-label="PIN de '+esc(p.name||"")+'">'+
         '<button type="submit">Entrar</button>'
-      : '<p class="small">PIN por definir — pede ao Backend.</p><button type="submit" disabled>Entrar</button>')+
+      : '<p class="small">PIN por definir — o Backend define no espaço DAVINFAC e publica no site.</p><button type="submit" disabled>Entrar</button>')+
     '</form>';
   }).join("");
   Array.prototype.forEach.call(grid.querySelectorAll("form[data-pin-profile]"),function(form){
@@ -926,7 +868,7 @@ async function doLogin(form){
  var input=form.querySelector("input[type=password]");
  var pin=input?input.value:"";
  var prof=pinProfiles.filter(function(p){return String(p.id)===String(id)})[0]||null;
- if(!validPin(pin)){pinMsg("PIN: 4 a 12 caracteres.");if(input)input.focus();return}
+ if(!validPin(pin)){pinMsg("PIN: 4 a 8 dígitos.");if(input)input.focus();return}
  var btn=form.querySelector("button");if(btn)btn.disabled=true;
  pinMsg("A entrar…",true);
  try{
@@ -960,7 +902,6 @@ boot=async function(){
  }
  if(profile){
   normalizeProfile(profile);
-  $("auth").hidden=true;
   var pa=$("pin-auth");if(pa)pa.hidden=true;
   $("app").hidden=false;$("logout").hidden=false;
   var np=$("noprofile");if(np)np.hidden=true;
@@ -1127,17 +1068,6 @@ function tabComoPublicar(){
 }
 
 
-/* bootstrap oculto: só enquanto Backend sem PIN; revelar com #bootstrap ou 5 cliques no título */
-(function(){
- var clicks=0;
- function backendHasPin(){return pinProfiles.some(function(x){return isAdminProfile(x)&&x.has_pin!==false})}
- function reveal(){var a=$("auth");if(a&&!backendHasPin()){a.hidden=false;a.open=true}}
- if(location.hash==="#bootstrap")setTimeout(reveal,800);
- var h=document.querySelector("header h1");
- if(h)h.addEventListener("click",function(){if(++clicks>=5){clicks=0;reveal()}});
- var obs=new MutationObserver(function(){if(backendHasPin()){var a=$("auth");if(a)a.hidden=true}});
- obs.observe($("pin-grid"),{childList:true});
-})();
 /* ---- arranque ---- */
 (async function(){
  var stored=readStored();
